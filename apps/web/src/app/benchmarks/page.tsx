@@ -13,7 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { AlertTriangle, Cpu } from "lucide-react";
-import { AUDIT_BASELINE, HARDWARE_NOTE, MODEL_CATALOG } from "@/lib/content";
+import { AUDIT_BASELINE, HARDWARE_NOTE, MODEL_CATALOG, V2_BENCHMARKS } from "@/lib/content";
 
 export default function BenchmarksPage() {
   const [filter, setFilter] = useState<"all" | "local" | "cloud">("all");
@@ -43,6 +43,65 @@ export default function BenchmarksPage() {
             </code>
             . New Tier 0–3 PyTorch models appear as ready-to-train until patient-disjoint datasets
             are ingested and evaluated.
+          </p>
+        </div>
+
+        {/* Measured v2.0 Zero-Leakage Leaderboard */}
+        <div className="glass-panel mb-10 rounded-2xl border-teal-400/25 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-[family-name:var(--font-display)] text-xl font-semibold text-white">
+                Measured v2.0 Zero-Leakage Leaderboard (RTX 3060 CUDA)
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                {V2_BENCHMARKS.dataset} · {V2_BENCHMARKS.split_audit.train_images} train /{" "}
+                {V2_BENCHMARKS.split_audit.val_images} val / {V2_BENCHMARKS.split_audit.test_images}{" "}
+                unseen test scans · {V2_BENCHMARKS.split_audit.near_duplicates_removed} near-duplicates removed ·{" "}
+                <span className="text-teal-300">0 patient/SHA overlaps</span>
+              </p>
+            </div>
+            <span className="rounded-full bg-teal-400/15 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-teal-300">
+              Verified Real Runs
+            </span>
+          </div>
+
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left font-mono text-xs">
+              <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="py-3 pr-4">Model</th>
+                  <th className="py-3 pr-4">Params</th>
+                  <th className="py-3 pr-4">Val F1</th>
+                  <th className="py-3 pr-4">Test Acc</th>
+                  <th className="py-3 pr-4">AUROC</th>
+                  <th className="py-3 pr-4">DRUSEN F1</th>
+                  <th className="py-3 pr-4">Cal. ECE</th>
+                  <th className="py-3">Diseased → Normal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70 text-slate-200">
+                {V2_BENCHMARKS.runs.map((r) => (
+                  <tr key={r.id} className={r.active_production ? "bg-teal-500/5" : "hover:bg-slate-800/30"}>
+                    <td className="py-3 pr-4 font-sans">
+                      <span className="font-semibold text-white">{r.label}</span>
+                      <span className="block font-mono text-[10px] text-slate-400">{r.family}</span>
+                    </td>
+                    <td className="py-3 pr-4 tabular-nums">{r.params_m}M</td>
+                    <td className="py-3 pr-4 tabular-nums">{r.val_macro_f1 !== null ? r.val_macro_f1.toFixed(4) : "—"}</td>
+                    <td className="py-3 pr-4 tabular-nums text-teal-300">{(r.test_accuracy * 100).toFixed(1)}%</td>
+                    <td className="py-3 pr-4 tabular-nums text-sky-300">{r.auroc_macro_ovr.toFixed(5)}</td>
+                    <td className="py-3 pr-4 tabular-nums">{r.drusen_f1.toFixed(4)}</td>
+                    <td className="py-3 pr-4 tabular-nums">{r.ece_calibrated.toFixed(4)}</td>
+                    <td className="py-3 tabular-nums">
+                      {r.diseased_cleared_as_normal} / {r.total_diseased}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-4 rounded-lg border border-amber-400/20 bg-amber-400/5 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-200/90">
+            <strong>Scientific caveat:</strong> {V2_BENCHMARKS.scientific_caveat}
           </p>
         </div>
 

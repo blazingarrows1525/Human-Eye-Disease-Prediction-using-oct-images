@@ -1,6 +1,7 @@
 import auditBaselineJson from "@/data/audit_baseline.json";
 import conditionsJson from "@/data/conditions.json";
 import modelCatalogJson from "@/data/model_catalog.json";
+import v2BenchmarksJson from "@/data/v2_benchmarks.json";
 
 export interface RetinalLayer {
   id: string;
@@ -57,6 +58,7 @@ export const PRIMARY_CONDITIONS: ClinicalCondition[] = CONDITIONS.filter(
   (c) => c.dataset_group === "primary-4class",
 );
 export const AUDIT_BASELINE = auditBaselineJson;
+export const V2_BENCHMARKS = v2BenchmarksJson;
 export const MODEL_CATALOG: ModelCatalogEntry[] = modelCatalogJson.models;
 export const HARDWARE_NOTE: string = modelCatalogJson.hardware_note;
 
