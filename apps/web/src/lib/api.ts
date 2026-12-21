@@ -64,7 +64,7 @@ export interface PredictionResponse {
 export async function fetchApiHealth(): Promise<ApiHealth | null> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
+    const timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(`${API_BASE_URL}/v1/health`, {
       cache: "no-store",
       signal: controller.signal,
