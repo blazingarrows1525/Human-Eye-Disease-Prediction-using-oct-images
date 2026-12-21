@@ -5,9 +5,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import threading
 import time
 import urllib.request
+import uuid
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -85,11 +87,15 @@ class InferenceEngine:
         if parsed.scheme != "https":
             raise RuntimeError("Refusing non-HTTPS model download URL.")
         target.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = target.with_suffix(target.suffix + ".part")
+        tmp_path = target.with_name(f".{target.name}.{os.getpid()}.{uuid.uuid4().hex}.part")
         req = urllib.request.Request(url, headers={"User-Agent": "RetinaScope-API/2.0"})  # noqa: S310
-        with urllib.request.urlopen(req, timeout=45) as resp:  # noqa: S310
-            tmp_path.write_bytes(resp.read())
-        tmp_path.replace(target)
+        try:
+            with urllib.request.urlopen(req, timeout=90) as resp:  # noqa: S310
+                tmp_path.write_bytes(resp.read())
+            tmp_path.replace(target)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
 
     def _resolve_bundle_dir(self) -> Path:
         if (self.model_dir / "manifest.json").exists() and (self.model_dir / "model.onnx").exists():
