@@ -5,52 +5,55 @@ __pycache__/
 *.so
 .Python
 build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-pip-wheel-metadata/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
 # Virtual environments
+.venv/
 venv/
-ENV/
 env/
-.venv
 
-# Streamlit
-.streamlit/
-*.streamlit
+# Node / Next.js
+node_modules/
+apps/web/.next/
+apps/web/out/
+*.tsbuildinfo
+.turbo/
 
-# IDE
+# ML Datasets, Weights & Tracking (never commit raw binaries to Git)
+/data/
+/datasets/
+/artifacts/
+/checkpoints/
+/mlruns/
+/wandb/
+*.keras
+*.h5
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.pkl
+*.joblib
+*.parquet
+*.zip
+*.tar.gz
+
+# Secrets & Environment
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# IDE / OS / Temp
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
 .DS_Store
-
-# Data and models
-*.h5
-*.pkl
-*.pth
-data/
-models/
-*.csv
-*.xlsx
-
-# Temporary files
-*.tmp
+Thumbs.db
+tmp/
 temp/
-.pytest_cache/
+*.log
+.taste-skill/

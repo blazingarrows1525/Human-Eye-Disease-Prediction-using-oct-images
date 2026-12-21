@@ -1,0 +1,27 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      RETINASCOPE_ENVIRONMENT: production
+      RETINASCOPE_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      RETINASCOPE_MODEL_DIR: /app/artifacts/active
+    volumes:
+      - ../artifacts:/app/artifacts:ro
+    restart: unless-stopped
+
+  web:
+    image: node:22-alpine
+    working_dir: /app/apps/web
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    volumes:
+      - ../..:/app
+    command: sh -c "npm install && npm run build && npm run start"
+    depends_on:
+      - api

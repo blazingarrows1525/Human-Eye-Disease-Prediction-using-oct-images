@@ -1,0 +1,28 @@
+experiment_name: tier3_retfound_oct_cloud
+seed: 42
+classes: [CNV, DME, DRUSEN, NORMAL]
+model:
+  timm_name: vit_large_patch16_224
+  pretrained: false
+  retfound_checkpoint: "" # Supply official RETFound_oct_weights.pth path after Hugging Face access
+  image_size: 224
+  drop_rate: 0.2
+  drop_path_rate: 0.2
+  grad_checkpointing: true
+  freeze_backbone_epochs: 3
+training:
+  epochs: 25
+  batch_size: 16
+  grad_accum_steps: 2
+  num_workers: 8
+  amp: true
+  lr: 5.0e-5
+  weight_decay: 5.0e-2
+  warmup_epochs: 3
+  loss: focal
+  focal_gamma: 2.0
+  label_smoothing: 0.05
+  use_class_weights: true
+  ema_decay: 0.9995
+  early_stop_patience: 6
+output_dir: artifacts/tier3_retfound_oct_cloud
