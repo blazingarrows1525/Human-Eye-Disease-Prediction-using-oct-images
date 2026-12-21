@@ -24,12 +24,12 @@ apps/web/out/
 .turbo/
 
 # ML Datasets, Weights & Tracking (never commit raw binaries to Git)
-data/
-datasets/
-artifacts/
-checkpoints/
-mlruns/
-wandb/
+/data/
+/datasets/
+/artifacts/
+/checkpoints/
+/mlruns/
+/wandb/
 *.keras
 *.h5
 *.pt
