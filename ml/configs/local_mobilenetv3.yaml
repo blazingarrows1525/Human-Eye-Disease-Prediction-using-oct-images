@@ -1,0 +1,27 @@
+experiment_name: tier0_mobilenetv3_fixed
+seed: 42
+classes: [CNV, DME, DRUSEN, NORMAL]
+model:
+  timm_name: mobilenetv3_large_100
+  pretrained: true
+  image_size: 224
+  drop_rate: 0.25
+  drop_path_rate: 0.1
+  grad_checkpointing: false
+  freeze_backbone_epochs: 2
+training:
+  epochs: 20
+  batch_size: 32
+  grad_accum_steps: 1
+  num_workers: 4
+  amp: true
+  lr: 3.0e-4
+  weight_decay: 1.0e-2
+  warmup_epochs: 2
+  loss: focal
+  focal_gamma: 2.0
+  label_smoothing: 0.05
+  use_class_weights: true
+  ema_decay: 0.999
+  early_stop_patience: 5
+output_dir: artifacts/tier0_mobilenetv3_fixed

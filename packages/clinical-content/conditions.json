@@ -1,0 +1,260 @@
+{
+  "schema_version": "2.0.0",
+  "last_reviewed": "2026-12-22",
+  "review_status": "educational-reference-pending-clinician-signoff",
+  "global_disclaimer": "RetinaScope AI is a research and educational imaging platform. Outputs are NOT a medical diagnosis, are not FDA-cleared or CE-marked as Software as a Medical Device (SaMD), and must never replace evaluation by a qualified ophthalmologist or retina specialist.",
+  "retinal_layers": [
+    { "id": "ILM", "name": "Internal Limiting Membrane", "depth_um": 0, "thickness_um": 4, "color": "#cbd5e1", "description": "Thin basement membrane separating the vitreous cavity from the neural retina." },
+    { "id": "RNFL", "name": "Retinal Nerve Fiber Layer", "depth_um": 4, "thickness_um": 32, "color": "#7dd3fc", "description": "Unmyelinated ganglion cell axons converging toward the optic nerve head." },
+    { "id": "GCL", "name": "Ganglion Cell Layer", "depth_um": 36, "thickness_um": 38, "color": "#38bdf8", "description": "Cell bodies of retinal ganglion cells relaying visual signals to the brain." },
+    { "id": "IPL", "name": "Inner Plexiform Layer", "depth_um": 74, "thickness_um": 32, "color": "#0ea5e9", "description": "Synaptic layer connecting bipolar, amacrine, and ganglion cells." },
+    { "id": "INL", "name": "Inner Nuclear Layer", "depth_um": 106, "thickness_um": 30, "color": "#14b8a6", "description": "Houses bipolar, horizontal, amacrine, and Müller glial cell bodies." },
+    { "id": "OPL", "name": "Outer Plexiform Layer", "depth_um": 136, "thickness_um": 24, "color": "#2dd4bf", "description": "Dense synaptic junction between photoreceptors and second-order neurons." },
+    { "id": "ONL", "name": "Outer Nuclear Layer", "depth_um": 160, "thickness_um": 55, "color": "#475569", "description": "Nuclei of rod and cone photoreceptors; hyporeflective band on SD-OCT." },
+    { "id": "EZ", "name": "Ellipsoid Zone (IS/OS)", "depth_um": 215, "thickness_um": 12, "color": "#e2e8f0", "description": "Bright hyperreflective photoreceptor inner-segment mitochondria band critical for visual acuity." },
+    { "id": "RPE", "name": "Retinal Pigment Epithelium", "depth_um": 227, "thickness_um": 18, "color": "#f59e0b", "description": "Metabolic barrier resting on Bruch's membrane; key locus for drusen and CNV breaches." },
+    { "id": "CHOROID", "name": "Choroid & Choriocapillaris", "depth_um": 245, "thickness_um": 90, "color": "#7f1d1d", "description": "Vascular bed supplying oxygen and nutrients to the outer retina." }
+  ],
+  "conditions": [
+    {
+      "code": "NORMAL",
+      "name": "Normal Retina",
+      "short_name": "Normal",
+      "dataset_group": "primary-4class",
+      "datasets": ["Kermany OCT2017", "OCTID", "OCTDL"],
+      "urgency": "routine",
+      "urgency_label": "Routine Follow-Up",
+      "accent_hex": "#14b8a6",
+      "affected_layers": [],
+      "sample_image": "/images/oct-normal.jpg",
+      "summary": "Intact foveal contour with continuous, parallel hyperreflective outer retinal bands and absence of intraretinal fluid, subretinal fluid, or sub-RPE deposits.",
+      "oct_hallmarks": [
+        "Smooth, symmetric central foveal pit depression",
+        "Continuous ellipsoid zone (EZ) and interdigitation zone lines",
+        "Uniform, uninterrupted retinal pigment epithelium (RPE) band",
+        "No hyporeflective cystoid pockets or subretinal elevation"
+      ],
+      "guidance": {
+        "clinical_pathway": [
+          "Continue routine comprehensive eye exams on an age- and risk-factor-appropriate schedule (commonly every 1–2 years for asymptomatic low-risk adults).",
+          "Seek prompt ophthalmic evaluation regardless of prior screening if new distortion, central blur, flashes, floaters, or blind spots appear."
+        ],
+        "monitoring": [
+          "Maintain systemic control if diabetic or hypertensive (routine retinal screening remains essential)."
+        ],
+        "lifestyle": [
+          "Balanced diet with dark leafy greens, omega-3-rich fish, and UV-protective eyewear."
+        ]
+      },
+      "references": [
+        { "title": "AAO Comprehensive Adult Medical Eye Evaluation PPP", "source": "American Academy of Ophthalmology" },
+        { "title": "Kermany et al. (2018) Identifying Medical Diagnoses and Treatable Diseases by Image-Based Deep Learning", "source": "Cell, 172(5):1122-1131" }
+      ]
+    },
+    {
+      "code": "CNV",
+      "name": "Choroidal Neovascularization",
+      "short_name": "CNV (Wet AMD)",
+      "dataset_group": "primary-4class",
+      "datasets": ["Kermany OCT2017"],
+      "urgency": "urgent",
+      "urgency_label": "Urgent Retina Referral",
+      "accent_hex": "#fb7185",
+      "affected_layers": ["RPE", "EZ", "ONL", "CHOROID"],
+      "sample_image": "/images/oct-cnv.jpg",
+      "summary": "Abnormal choroidal blood vessels breach Bruch's membrane and the RPE, leaking blood or fluid beneath or within the neurosensory retina. Can cause rapid central vision loss if left untreated.",
+      "oct_hallmarks": [
+        "Disruption or focal elevation of the hyperreflective RPE / Bruch's membrane complex",
+        "Subretinal hyperreflective fibrovascular membrane or material (SHRM)",
+        "Dome-shaped hyporeflective subretinal fluid (SRF) pocket lifting the fovea",
+        "Possible accompanying intraretinal fluid (IRF) and ellipsoid zone discontinuity"
+      ],
+      "guidance": {
+        "clinical_pathway": [
+          "Urgent evaluation by a vitreoretinal specialist is recommended when CNV is suspected.",
+          "Standard clinical care frequently includes anti-VEGF intravitreal therapy (e.g., aflibercept, ranibizumab, faricimab, or bevacizumab per specialist discretion), sometimes paired with multimodal angiography.",
+          "In select phenotypes, photodynamic therapy or focal laser may be considered by a clinician."
+        ],
+        "monitoring": [
+          "Repeat high-resolution OCT imaging is commonly performed on short intervals (often 1–3 months initially) to track treatment response.",
+          "Immediate care if sudden central distortion (metamorphopsia) or scotoma worsens."
+        ],
+        "lifestyle": [
+          "Smoking cessation, UV protection, and discussion of AREDS2 supplementation if underlying AMD is confirmed."
+        ]
+      },
+      "references": [
+        { "title": "AAO Age-Related Macular Degeneration Preferred Practice Pattern", "source": "American Academy of Ophthalmology" },
+        { "title": "Kermany et al. (2018) Cell 172(5)", "source": "Mendeley / Cell Press" }
+      ]
+    },
+    {
+      "code": "DME",
+      "name": "Diabetic Macular Edema",
+      "short_name": "DME",
+      "dataset_group": "primary-4class",
+      "datasets": ["Kermany OCT2017", "OCTDL"],
+      "urgency": "prompt",
+      "urgency_label": "Prompt Specialist Review",
+      "accent_hex": "#38bdf8",
+      "affected_layers": ["IPL", "INL", "OPL", "ONL"],
+      "sample_image": "/images/oct-dme.jpg",
+      "summary": "Retinal vascular leakage linked to diabetic retinopathy causes fluid accumulation and thickening within the central macula, distorting inner and middle retinal architecture.",
+      "oct_hallmarks": [
+        "Blunting or loss of the normal foveal pit with increased central subfield thickness",
+        "Multiple oval/rounded hyporeflective intraretinal cystoid fluid spaces separated by vertical septa",
+        "Occasional shallow central neurosensory subretinal fluid detachment",
+        "Possible hyperreflective foci reflecting lipid exudates or inflammatory cells"
+      ],
+      "guidance": {
+        "clinical_pathway": [
+          "Prompt consultation with a retina specialist alongside coordinated diabetes care (primary care / endocrinology).",
+          "Clinical options determined by center-involvement include anti-VEGF therapy, intravitreal corticosteroid implants in refractory cases, or focal/grid laser photocoagulation."
+        ],
+        "monitoring": [
+          "Systemic risk management — clinicians commonly target individualized glycemic (HbA1c) and blood pressure control goals.",
+          "Serial OCT scans (often every 1–6 months depending on activity) monitor macular thickness and fluid resolution."
+        ],
+        "lifestyle": [
+          "Adherence to prescribed diabetes, lipid, and hypertension therapy; regular dilated retinal screenings."
+        ]
+      },
+      "references": [
+        { "title": "AAO Diabetic Retinopathy Preferred Practice Pattern", "source": "American Academy of Ophthalmology" },
+        { "title": "Kulyabin et al. (2024) OCTDL: Optical Coherence Tomography Dataset", "source": "Scientific Data, 11:365" }
+      ]
+    },
+    {
+      "code": "DRUSEN",
+      "name": "Drusen (Early / Intermediate AMD)",
+      "short_name": "Drusen",
+      "dataset_group": "primary-4class",
+      "datasets": ["Kermany OCT2017", "OCTDL (AMD)"],
+      "urgency": "monitor",
+      "urgency_label": "Scheduled Monitoring",
+      "accent_hex": "#f59e0b",
+      "affected_layers": ["RPE", "EZ"],
+      "sample_image": "/images/oct-drusen.jpg",
+      "summary": "Extracellular lipid-protein deposits accumulate between the RPE and Bruch's membrane. Early/intermediate drusen preserve the foveal contour but carry risk of progression to late AMD (geographic atrophy or CNV).",
+      "oct_hallmarks": [
+        "Multiple smooth, dome-shaped elevations beneath the intact hyperreflective RPE band",
+        "Moderately reflective homogeneous interior beneath the sub-RPE mounds",
+        "Preserved inner retinal architecture and absence of intraretinal/subretinal fluid",
+        "Drusenoid pigment epithelial detachments when deposits coalesce"
+      ],
+      "guidance": {
+        "clinical_pathway": [
+          "Schedule routine ophthalmic evaluation to classify drusen size, stage AMD risk, and rule out subtle exudation.",
+          "For intermediate AMD or eligible high-risk eyes, clinicians commonly discuss the AREDS2 supplement formulation."
+        ],
+        "monitoring": [
+          "Periodic OCT imaging (typically every 6–12 months depending on stage) to track deposit burden and outer-retinal integrity.",
+          "Home Amsler grid self-checks help detect new wavy lines or blank spots requiring prompt re-evaluation."
+        ],
+        "lifestyle": [
+          "Smoking cessation is the single strongest modifiable risk reduction measure; pair with leafy greens, omega-3 fatty acids, and UV protection."
+        ]
+      },
+      "references": [
+        { "title": "AREDS2 Research Group Clinical Trial Outcomes", "source": "National Eye Institute / JAMA" },
+        { "title": "AAO Age-Related Macular Degeneration Preferred Practice Pattern", "source": "American Academy of Ophthalmology" }
+      ]
+    },
+    {
+      "code": "MH",
+      "name": "Macular Hole",
+      "short_name": "Macular Hole",
+      "dataset_group": "expansion-octid-octdl",
+      "datasets": ["OCTID"],
+      "urgency": "prompt",
+      "urgency_label": "Prompt Retina Referral",
+      "accent_hex": "#fb923c",
+      "affected_layers": ["ILM", "RNFL", "INL", "ONL", "EZ"],
+      "sample_image": "/images/oct-dme.jpg",
+      "summary": "Full-thickness or lamellar defect of the neurosensory retina at the fovea, often driven by abnormal vitreomacular traction.",
+      "oct_hallmarks": [
+        "Central full-thickness gap extending from ILM toward the RPE",
+        "Elevated cystic edges bordering the foveal defect",
+        "Occasional overlying operculum or vitreomacular traction band"
+      ],
+      "guidance": {
+        "clinical_pathway": ["Prompt retina specialist consultation; pars plana vitrectomy with gas tamponade is commonly evaluated for full-thickness holes."],
+        "monitoring": ["Serial macular OCT measuring minimum linear diameter and fellow-eye vitreoretinal interface."],
+        "lifestyle": ["Report sudden central distortion or loss of reading acuity immediately."]
+      },
+      "references": [{ "title": "Gholami et al. (2020) OCTID: Optical Coherence Tomography Image Database", "source": "Computers & Electrical Engineering" }]
+    },
+    {
+      "code": "CSR",
+      "name": "Central Serous Retinopathy",
+      "short_name": "CSR",
+      "dataset_group": "expansion-octid-octdl",
+      "datasets": ["OCTID"],
+      "urgency": "monitor",
+      "urgency_label": "Specialist Evaluation",
+      "accent_hex": "#34d399",
+      "affected_layers": ["RPE", "EZ", "ONL", "CHOROID"],
+      "sample_image": "/images/oct-cnv.jpg",
+      "summary": "Localized serous detachment of the neurosensory retina from the RPE associated with choroidal hyperpermeability, often causing blurred or minified central vision.",
+      "oct_hallmarks": [
+        "Smooth dome-shaped subretinal fluid pocket over an otherwise intact RPE",
+        "Thickened choroidal profile (pachychoroid spectrum)",
+        "Small focal pigment epithelial detachments at leakage points"
+      ],
+      "guidance": {
+        "clinical_pathway": ["Evaluation by an ophthalmologist to differentiate CSR from occult CNV; clinicians review steroid exposure and may observe acute episodes or consider photodynamic therapy for chronic fluid."],
+        "monitoring": ["Follow-up OCT every 1–3 months until fluid resolves."],
+        "lifestyle": ["Discuss corticosteroid cessation (if medically safe) and stress/sleep management with prescribing clinicians."]
+      },
+      "references": [{ "title": "Gholami et al. (2020) OCTID", "source": "University of Waterloo" }]
+    },
+    {
+      "code": "ERM",
+      "name": "Epiretinal Membrane",
+      "short_name": "ERM",
+      "dataset_group": "expansion-octid-octdl",
+      "datasets": ["OCTDL"],
+      "urgency": "monitor",
+      "urgency_label": "Routine to Scheduled",
+      "accent_hex": "#2dd4bf",
+      "affected_layers": ["ILM", "RNFL", "GCL", "IPL"],
+      "sample_image": "/images/oct-normal.jpg",
+      "summary": "Thin fibrocellular sheet proliferating along the inner limiting membrane, inducing tangential retinal wrinkling and metamorphopsia when contractile.",
+      "oct_hallmarks": [
+        "Bright hyperreflective linear band adherent to the inner retinal surface",
+        "Loss of foveal contour and inner retinal folding/corrugation",
+        "Optional intraretinal pseudocysts in advanced contractile membranes"
+      ],
+      "guidance": {
+        "clinical_pathway": ["Ophthalmologic monitoring for mild asymptomatic membranes; vitrectomy with membrane peeling is considered for progressive distortion or visual decline."],
+        "monitoring": ["Periodic OCT and visual acuity / Amsler grid checks."],
+        "lifestyle": ["Prompt reassessment if straight lines appear increasingly curved."]
+      },
+      "references": [{ "title": "Kulyabin et al. (2024) OCTDL", "source": "Scientific Data, 11:365" }]
+    },
+    {
+      "code": "RVO",
+      "name": "Retinal Vein Occlusion",
+      "short_name": "RVO",
+      "dataset_group": "expansion-octid-octdl",
+      "datasets": ["OCTDL"],
+      "urgency": "urgent",
+      "urgency_label": "Urgent Retina Referral",
+      "accent_hex": "#f43f5e",
+      "affected_layers": ["RNFL", "IPL", "INL", "OPL", "ONL"],
+      "sample_image": "/images/oct-dme.jpg",
+      "summary": "Thrombotic occlusion of central or branch retinal veins leading to capillary non-perfusion, hemorrhage, and acute macular edema.",
+      "oct_hallmarks": [
+        "Prominent cystoid macular edema with marked central retinal thickening",
+        "Subretinal fluid accumulation and disorganized inner retinal layers",
+        "Focal hyperreflectivity from intraretinal hemorrhages"
+      ],
+      "guidance": {
+        "clinical_pathway": ["Urgent ophthalmic and systemic vascular evaluation (hypertension, glaucoma, lipids, hypercoagulable risk factors); anti-VEGF or steroid therapy is standard clinical management for associated edema."],
+        "monitoring": ["Close serial OCT and widefield imaging to monitor ischemia and neovascular risk."],
+        "lifestyle": ["Strict blood pressure, glycemic, and cardiovascular risk control."]
+      },
+      "references": [{ "title": "Kulyabin et al. (2024) OCTDL", "source": "Scientific Data, 11:365" }]
+    }
+  ]
+}
