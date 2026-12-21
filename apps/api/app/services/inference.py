@@ -5,10 +5,13 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import threading
 import time
+import urllib.request
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import numpy as np
 from PIL import Image
@@ -41,9 +44,21 @@ def sha256_file(path: Path) -> str:
 class InferenceEngine:
     """Loads verified ONNX or PyTorch model once at startup; never fabricates predictions."""
 
-    def __init__(self, model_dir: Path, clinical_content_dir: Path) -> None:
+    def __init__(
+        self,
+        model_dir: Path,
+        clinical_content_dir: Path,
+        *,
+        model_cache_dir: Path | None = None,
+        model_url: str | None = None,
+        manifest_url: str | None = None,
+    ) -> None:
         self.model_dir = model_dir
         self.clinical_content_dir = clinical_content_dir
+        self.model_cache_dir = model_cache_dir or model_dir
+        self.model_url = model_url
+        self.manifest_url = manifest_url
+        self._load_lock = threading.Lock()
         self.loaded = False
         self.runtime = "none"
         self.model_id: str | None = None
@@ -65,10 +80,44 @@ class InferenceEngine:
             data = json.loads(cond_path.read_text(encoding="utf-8"))
             self._urgency_map = {c["code"].upper(): c["urgency"] for c in data.get("conditions", [])}
 
+    def _download_https(self, url: str, target: Path) -> None:
+        parsed = urlparse(url)
+        if parsed.scheme != "https":
+            raise RuntimeError("Refusing non-HTTPS model download URL.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = target.with_suffix(target.suffix + ".part")
+        req = urllib.request.Request(url, headers={"User-Agent": "RetinaScope-API/2.0"})  # noqa: S310
+        with urllib.request.urlopen(req, timeout=45) as resp:  # noqa: S310
+            tmp_path.write_bytes(resp.read())
+        tmp_path.replace(target)
+
+    def _resolve_bundle_dir(self) -> Path:
+        if (self.model_dir / "manifest.json").exists() and (self.model_dir / "model.onnx").exists():
+            return self.model_dir
+        if (self.model_dir / "best.pt").exists():
+            return self.model_dir
+        cached_manifest = self.model_cache_dir / "manifest.json"
+        cached_onnx = self.model_cache_dir / "model.onnx"
+        if cached_manifest.exists() and cached_onnx.exists():
+            return self.model_cache_dir
+        if self.manifest_url and self.model_url:
+            self._download_https(self.manifest_url, cached_manifest)
+            self._download_https(self.model_url, cached_onnx)
+            return self.model_cache_dir
+        return self.model_dir
+
+    def ensure_loaded(self) -> None:
+        if self.loaded:
+            return
+        with self._load_lock:
+            if not self.loaded:
+                self.load()
+
     def load(self) -> None:
-        manifest_path = self.model_dir / "manifest.json"
-        onnx_path = self.model_dir / "model.onnx"
-        pt_path = self.model_dir / "best.pt"
+        bundle_dir = self._resolve_bundle_dir()
+        manifest_path = bundle_dir / "manifest.json"
+        onnx_path = bundle_dir / "model.onnx"
+        pt_path = bundle_dir / "best.pt"
 
         if manifest_path.exists() and onnx_path.exists() and HAS_ORT:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

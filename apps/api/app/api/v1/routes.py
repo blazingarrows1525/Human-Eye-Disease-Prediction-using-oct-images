@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from typing import Any
 
@@ -48,6 +49,11 @@ def _disclaimer() -> str:
 async def health(request: Request) -> HealthResponse:
     settings = get_settings()
     engine = request.app.state.engine
+    if not engine.loaded:
+        try:
+            engine.ensure_loaded()
+        except Exception:
+            logging.getLogger("retinascope.api").exception("Deferred model load failed")
     cuda_ok = bool(HAS_TORCH and torch.cuda.is_available())
     gpu_name = torch.cuda.get_device_name(0) if cuda_ok else None
     return HealthResponse(
@@ -111,6 +117,11 @@ async def analyze_oct_image(
     rgb, meta = decode_and_validate_image(raw, settings.max_upload_bytes, settings.max_image_pixels)
 
     engine = request.app.state.engine
+    if not engine.loaded:
+        try:
+            engine.ensure_loaded()
+        except Exception:
+            logging.getLogger("retinascope.api").exception("Deferred model load failed")
     if not engine.loaded:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

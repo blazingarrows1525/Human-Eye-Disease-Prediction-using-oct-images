@@ -1,0 +1,27 @@
+experiment_name: tier1_convnext_small_kermany1k
+seed: 42
+classes: [CNV, DME, DRUSEN, NORMAL]
+model:
+  timm_name: convnext_small.fb_in22k_ft_in1k_384
+  pretrained: true
+  image_size: 256
+  drop_rate: 0.3
+  drop_path_rate: 0.2
+  grad_checkpointing: true
+  freeze_backbone_epochs: 2
+training:
+  epochs: 12
+  batch_size: 8
+  grad_accum_steps: 4
+  num_workers: 0
+  amp: true
+  lr: 1.5e-4
+  weight_decay: 2.0e-2
+  warmup_epochs: 1
+  loss: focal
+  focal_gamma: 2.0
+  label_smoothing: 0.05
+  use_class_weights: true
+  ema_decay: 0.96
+  early_stop_patience: 5
+output_dir: artifacts/tier1_convnext_small_kermany1k
