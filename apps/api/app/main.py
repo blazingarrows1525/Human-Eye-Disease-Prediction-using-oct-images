@@ -25,7 +25,13 @@ INFERENCE_COUNT = Counter("retinascope_inferences_total", "Total successful OCT 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    engine = InferenceEngine(settings.model_dir, settings.clinical_content_dir)
+    engine = InferenceEngine(
+        settings.model_dir,
+        settings.clinical_content_dir,
+        model_cache_dir=settings.model_cache_dir,
+        model_url=settings.model_url,
+        manifest_url=settings.manifest_url,
+    )
     try:
         engine.load()
         logger.info("Inference engine initialized (loaded=%s, runtime=%s)", engine.loaded, engine.runtime)
