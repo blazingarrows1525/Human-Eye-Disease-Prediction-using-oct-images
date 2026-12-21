@@ -1,118 +1,47 @@
-# Retinal OCT Disease Detection
+# RetinaScope AI — Large-Scale Retinal OCT Platform
 
-A machine learning web application for automated detection of retinal diseases using Optical Coherence Tomography (OCT) images. Built with Streamlit and TensorFlow.
+> Rebuilt from the ground up following a full forensic audit of the original prototype (archived under `legacy/`). Combines a **leakage-free PyTorch + `timm` + RETFound-ready ML pipeline**, a **hardened FastAPI + ONNX Runtime inference backend**, and a **flagship interactive 3D Next.js + React Three Fiber web platform**.
 
-## Features
+## Important Research & Medical Disclaimer
 
-- **AI-Powered Classification**: Detects four retinal conditions:
-  - **Normal**: Healthy retina with no abnormalities
-  - **CNV**: Choroidal Neovascularization (abnormal blood vessel growth)
-  - **DME**: Diabetic Macular Edema (fluid accumulation in the macula)
-  - **Drusen**: Age-related Macular Degeneration (Early AMD)
+RetinaScope AI is an **educational and research platform**. Outputs are **not a medical diagnosis**, are not FDA-cleared or CE-marked as Software as a Medical Device (SaMD), and must never replace clinical evaluation by a qualified ophthalmologist or retina specialist.
 
-- **User-Friendly Interface**: Easy-to-use web interface for uploading OCT images
-- **Real-time Predictions**: Instant disease classification with confidence scores
-- **Medical Recommendations**: Disease-specific information and recommendations
-- **Pre-trained Model**: Uses a deep learning model trained on thousands of OCT images
+## Repository Architecture
 
-## Technology Stack
+- `apps/web/` — Next.js App Router + TypeScript + Tailwind CSS + **React Three Fiber / Three.js** + custom **GLSL shaders** + **GSAP ScrollTrigger / Lenis**:
+  - `/` — Interactive 3D anatomical eye cutaway, volumetric OCT laser sweep, scroll-driven exploded 10-layer retina, live attention scrubber, editorial photography.
+  - `/studio` — Upload & security validation workbench, interactive **3D WebGL retinal topography mesh** driven by live image luminance, calibrated confidence panel, Grad-CAM++ viewer, downloadable PDF/JSON research report.
+  - `/atlas` — Interactive 3D retinal disease atlas covering Kermany (`NORMAL`, `CNV`, `DME`, `DRUSEN`) + OCTID/OCTDL expansion (`MH`, `CSR`, `ERM`, `RVO`).
+  - `/benchmarks` — Forensically extracted legacy baseline curves/confusion matrix (`legacy/Training_model.ipynb`) + Tier 0–3 hardware & training matrix.
+  - `/research` — System architecture, dataset provenance corrections (`Kermany 2018`, `OCTDL 2024`, `OCTID 2020`), leakage prevention, and OpenAPI docs link.
+- `apps/api/` — Hardened **FastAPI** backend with in-memory magic-byte decoding, decompression-bomb guard, EXIF stripping, sliding-window rate limiting, security headers, Prometheus `/metrics`, ONNX SHA-256 verification, calibrated OOD checks, and **ReportLab PDF generation**.
+- `ml/` — Modular **PyTorch + `timm`** training, evaluation, temperature scaling, Mahalanobis/energy OOD gating, Grad-CAM++ saliency, ensemble averaging, and verified ONNX export (see [docs/CLOUD_TRAINING_GUIDE.md](docs/CLOUD_TRAINING_GUIDE.md)).
+- `packages/clinical-content/` — Versioned, source-cited clinical guidance JSON, exact legacy audit baseline JSON, and Tier 0–3 model catalog JSON.
+- `infra/` — Multi-stage Dockerfiles and Docker Compose stack.
+- `legacy/` — Original Keras 2.15 / Streamlit prototype archived for transparent comparison.
 
-- **Frontend**: Streamlit
-- **Backend**: Python 3.11
-- **ML Framework**: TensorFlow 2.20.0 with Keras
-- **Image Processing**: NumPy, Pillow
+## Quick Start (Local)
 
-## Installation
-
-### Requirements
-
-- Python 3.9 or higher
-- pip (Python package manager)
-
-### Setup
-
-1. Clone the repository:
+### 1. API Backend
 ```bash
-git clone https://github.com/yourusername/Human-Eye-Disease-Prediction.git
-cd Human-Eye-Disease-Prediction/Human_Eye_Disease_Prediction
+uvicorn app.main:app --app-dir apps/api --reload --port 8000
 ```
+API docs: `http://127.0.0.1:8000/docs`
 
-2. Create a virtual environment (optional but recommended):
+### 2. 3D Web Frontend
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+cd apps/web
+pnpm install
+pnpm dev
 ```
+App: `http://localhost:3000`
 
-3. Install dependencies:
+### 3. Tests & Quality Checks
 ```bash
-pip install -r requirements.txt
+ruff check ml apps/api
+pytest -v
 ```
-
-## Usage
-
-Run the Streamlit application:
-
-```bash
-streamlit run app.py
-```
-
-The application will open in your browser at `http://localhost:8501`
-
-### How to Use
-
-1. Navigate to the **"Disease Identification"** tab
-2. Upload an OCT retinal image (JPG, PNG format)
-3. Click **"Analyze Image"** button
-4. View the classification result and recommendations
-
-## Project Structure
-
-```
-├── app.py                    # Main Streamlit application
-├── recommendation.py         # Disease recommendations and information
-├── Trained_Model.keras      # Pre-trained deep learning model (22.8 MB)
-├── Training_history.pkl     # Training metrics and history
-├── requirements.txt         # Python dependencies
-└── README.md               # This file
-```
-
-## Model Details
-
-- **Architecture**: MobileNetV3-based CNN
-- **Input Size**: 224x224 pixels
-- **Output**: 4-class classification
-- **Accuracy**: Trained on thousands of OCT images
-
-## Dataset
-
-The model was trained on OCT images from the Retinal Image Database (RIDB). The training includes:
-- Normal retinal scans
-- CNV cases
-- DME cases
-- Drusen cases
-
-## Limitations
-
-⚠️ **Important**: This tool is designed for educational and research purposes only. It should NOT be used as a substitute for professional medical diagnosis. Always consult with qualified ophthalmologists for medical advice.
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## License
 
-This project is open source and available under the MIT License.
-
-## Disclaimer
-
-This application provides predictions based on machine learning models and should not be considered medical advice. Always consult healthcare professionals for proper diagnosis and treatment.
-
-## Author
-
-Based on the Human-Eye-Disease-Prediction research project.
-
-## Acknowledgments
-
-- Deep learning frameworks: TensorFlow/Keras
-- Web framework: Streamlit
-- Image processing: NumPy and Pillow
+MIT License — see [LICENSE](LICENSE).
