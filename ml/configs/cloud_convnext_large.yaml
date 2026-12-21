@@ -1,0 +1,27 @@
+experiment_name: tier3_convnext_large_cloud
+seed: 42
+classes: [CNV, DME, DRUSEN, NORMAL]
+model:
+  timm_name: convnext_large_mlp.clip_laion2b_soup_ft_in12k_in1k_384
+  pretrained: true
+  image_size: 384
+  drop_rate: 0.35
+  drop_path_rate: 0.3
+  grad_checkpointing: true
+  freeze_backbone_epochs: 1
+training:
+  epochs: 25
+  batch_size: 16
+  grad_accum_steps: 2
+  num_workers: 8
+  amp: true
+  lr: 6.0e-5
+  weight_decay: 3.0e-2
+  warmup_epochs: 3
+  loss: focal
+  focal_gamma: 2.0
+  label_smoothing: 0.05
+  use_class_weights: true
+  ema_decay: 0.9995
+  early_stop_patience: 6
+output_dir: artifacts/tier3_convnext_large_cloud

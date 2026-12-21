@@ -1,1 +1,10 @@
-Trained_Model.keras filter=lfs diff=lfs merge=lfs -text
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.avif binary
+*.glb binary
+*.gltf binary
+*.ico binary
+*.woff2 binary
