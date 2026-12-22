@@ -1,47 +1,90 @@
-# RetinaScope AI — Large-Scale Retinal OCT Platform
+# RetinaScope AI
 
-> Rebuilt from the ground up following a full forensic audit of the original prototype (archived under `legacy/`). Combines a **leakage-free PyTorch + `timm` + RETFound-ready ML pipeline**, a **hardened FastAPI + ONNX Runtime inference backend**, and a **flagship interactive 3D Next.js + React Three Fiber web platform**.
+RetinaScope AI reads OCT scans of the retina. It looks for wet macular degeneration, diabetic swelling and drusen, says how
+sure it is, shows where it looked, and answers "not sure" when it isn't.
 
-## Important Research & Medical Disclaimer
+**[Open the website](https://retinascope-ai.vercel.app)**
 
-RetinaScope AI is an **educational and research platform**. Outputs are **not a medical diagnosis**, are not FDA-cleared or CE-marked as Software as a Medical Device (SaMD), and must never replace clinical evaluation by a qualified ophthalmologist or retina specialist.
+![The home page: a close-up of an iris with the words "Look closer"](docs/images/home.jpg)
 
-## Repository Architecture
+> [!WARNING]
+> This is a research and teaching project, not a medical device. It has never been tested in a clinic, and no regulator has
+> approved it. Never use it in place of an eye exam.
 
-- `apps/web/` — Next.js App Router + TypeScript + Tailwind CSS + **React Three Fiber / Three.js** + custom **GLSL shaders** + **GSAP ScrollTrigger / Lenis**:
-  - `/` — Interactive 3D anatomical eye cutaway, volumetric OCT laser sweep, scroll-driven exploded 10-layer retina, live attention scrubber, editorial photography.
-  - `/studio` — Upload & security validation workbench, interactive **3D WebGL retinal topography mesh** driven by live image luminance, calibrated confidence panel, Grad-CAM++ viewer, downloadable PDF/JSON research report.
-  - `/atlas` — Interactive 3D retinal disease atlas covering Kermany (`NORMAL`, `CNV`, `DME`, `DRUSEN`) + OCTID/OCTDL expansion (`MH`, `CSR`, `ERM`, `RVO`).
-  - `/benchmarks` — Forensically extracted legacy baseline curves/confusion matrix (`legacy/Training_model.ipynb`) + Tier 0–3 hardware & training matrix.
-  - `/research` — System architecture, dataset provenance corrections (`Kermany 2018`, `OCTDL 2024`, `OCTID 2020`), leakage prevention, and OpenAPI docs link.
-- `apps/api/` — Hardened **FastAPI** backend with in-memory magic-byte decoding, decompression-bomb guard, EXIF stripping, sliding-window rate limiting, security headers, Prometheus `/metrics`, ONNX SHA-256 verification, calibrated OOD checks, and **ReportLab PDF generation**.
-- `ml/` — Modular **PyTorch + `timm`** training, evaluation, temperature scaling, Mahalanobis/energy OOD gating, Grad-CAM++ saliency, ensemble averaging, and verified ONNX export (see [docs/CLOUD_TRAINING_GUIDE.md](docs/CLOUD_TRAINING_GUIDE.md)).
-- `packages/clinical-content/` — Versioned, source-cited clinical guidance JSON, exact legacy audit baseline JSON, and Tier 0–3 model catalog JSON.
-- `infra/` — Multi-stage Dockerfiles and Docker Compose stack.
-- `legacy/` — Original Keras 2.15 / Streamlit prototype archived for transparent comparison.
+## How well it works
 
-## Quick Start (Local)
+The model read 5,068 scans it had never seen, none of them from a person it had trained on.
 
-### 1. API Backend
+| Scanner | Scans of sick eyes called normal | Healthy ones called sick | Healthy ones "not sure" |
+| :-- | --: | --: | --: |
+| Heidelberg, most of its training | 7 of 3,160 | 0 of 1,067 | 25 |
+| Optovue, a small part of its training | 1 of 404 | 1 of 122 | 27 |
+| Zeiss, never seen in training | 4 of 200 | 0 of 115 | 4 |
+
+It knows four answers: wet AMD, diabetic swelling, drusen and normal. For any other disease, the best it can say is "not sure".
+It said so for 72 of 87 such scans on the Optovue, but only 44 of 111 on the Zeiss. Most of the rest got a wrong name.
+
+The website's Eye test page has every result, including the scans it missed. `GET /v1/benchmarks` returns the same numbers.
+
+## What's in this repository
+
+| Folder | What it is |
+| :-- | :-- |
+| `apps/web` | The website: Next.js 15, React 19 and Tailwind 4. The eye on the home page and the vision simulation are hand-written WebGL, with no 3D library. |
+| `apps/api` | The API: FastAPI and ONNX Runtime on a plain CPU. It reads a scan, draws the heat map and writes the PDF report. |
+| `ml` | Training, scoring and export in PyTorch, and the scripts that make the website's scans and numbers. |
+| `packages/clinical-content` | The text about each condition, with its sources. |
+| `infra`, `railway.json` | Docker setup for running the API anywhere else. |
+| `legacy` | The original Keras and Streamlit prototype from 2025. |
+
+## Run it on your computer
+
+**The API** needs Python 3.11 or newer, and the model. Download `model.onnx` and `manifest.json` from the
+[latest model release](https://github.com/blazingarrows1525/Human-Eye-Disease-Prediction-using-oct-images/releases/latest)
+into `artifacts/active`. Then:
+
 ```bash
-uvicorn app.main:app --app-dir apps/api --reload --port 8000
+pip install -r apps/api/requirements.txt uvicorn
+uvicorn app.main:app --app-dir apps/api --port 8000
 ```
-API docs: `http://127.0.0.1:8000/docs`
 
-### 2. 3D Web Frontend
+**The website**, in a second terminal:
+
 ```bash
 cd apps/web
 pnpm install
 pnpm dev
 ```
-App: `http://localhost:3000`
 
-### 3. Tests & Quality Checks
+Open http://localhost:3000. The API's own reference is at http://localhost:8000/docs.
+
+## Read a scan from your own code
+
 ```bash
-ruff check ml apps/api
-pytest -v
+curl -F "file=@scan.png" http://localhost:8000/v1/analyze
 ```
 
-## License
+The reply holds the four scores, a "not sure" flag (`ood.is_ood`) and a heat map. Scans are read in memory and never stored.
 
-MIT License — see [LICENSE](LICENSE).
+## Check your changes
+
+```bash
+pip install -e ".[ml,dev]"
+ruff check ml apps/api
+pytest
+cd apps/web && pnpm typecheck && pnpm build
+```
+
+## Train it, or something bigger
+
+[The training guide](docs/CLOUD_TRAINING_GUIDE.md) goes from downloading the scans to updating the website's numbers. It covers
+the current model, which trains on a 6 GB laptop GPU, and three models four to six times larger for a cloud GPU.
+
+## Data and credits
+
+- OCT scans: [Kermany et al.](https://data.mendeley.com/datasets/rscbjbr9sj/3) and
+  [OCTDL](https://data.mendeley.com/datasets/sncdhf53xc/4), both CC BY 4.0. [OCTID](https://borealisdata.ca/dataverse/OCTID) is
+  used for testing only, and its scans are not republished here.
+- Photographs: the website's footer names each photographer and license.
+
+The code is under the [MIT License](LICENSE).
