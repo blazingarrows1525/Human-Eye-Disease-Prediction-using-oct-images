@@ -1,16 +1,4 @@
-import auditBaselineJson from "@/data/audit_baseline.json";
 import conditionsJson from "@/data/conditions.json";
-import modelCatalogJson from "@/data/model_catalog.json";
-import v2BenchmarksJson from "@/data/v2_benchmarks.json";
-
-export interface RetinalLayer {
-  id: string;
-  name: string;
-  depth_um: number;
-  thickness_um: number;
-  color: string;
-  description: string;
-}
 
 export interface ConditionReference {
   title: string;
@@ -27,8 +15,9 @@ export interface ClinicalCondition {
   urgency_label: string;
   accent_hex: string;
   affected_layers: string[];
-  sample_image: string;
   summary: string;
+  /** The same thing in everyday words: what it is, what you'd notice and what to do. */
+  plain: { what: string; notice: string; next: string };
   oct_hallmarks: string[];
   guidance: {
     clinical_pathway: string[];
@@ -38,29 +27,28 @@ export interface ClinicalCondition {
   references: ConditionReference[];
 }
 
-export interface ModelCatalogEntry {
-  id: string;
-  tier: string;
-  family: string;
-  timm_name: string;
-  params_m: number;
-  resolution: number;
-  local_rtx3060: string;
-  recommended_gpu: string;
-  status: string;
-  role: string;
-}
-
 export const GLOBAL_DISCLAIMER: string = conditionsJson.global_disclaimer;
-export const RETINAL_LAYERS: RetinalLayer[] = conditionsJson.retinal_layers;
 export const CONDITIONS: ClinicalCondition[] = conditionsJson.conditions as ClinicalCondition[];
-export const PRIMARY_CONDITIONS: ClinicalCondition[] = CONDITIONS.filter(
-  (c) => c.dataset_group === "primary-4class",
-);
-export const AUDIT_BASELINE = auditBaselineJson;
-export const V2_BENCHMARKS = v2BenchmarksJson;
-export const MODEL_CATALOG: ModelCatalogEntry[] = modelCatalogJson.models;
-export const HARDWARE_NOTE: string = modelCatalogJson.hardware_note;
+
+/** The model answers with dataset codes. These are the words people see. */
+export const CLASS_NAMES: Record<string, string> = {
+  CNV: "Wet AMD",
+  DME: "Diabetic swelling",
+  DRUSEN: "Drusen",
+  NORMAL: "Normal",
+};
+
+/** "Wet AMD" as it reads in the middle of a sentence. */
+export const inSentence = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+
+export const percent = (share: number, digits = 0) => `${(100 * share).toFixed(digits)}%`;
+
+export const PAGES = [
+  { href: "/studio", label: "Read a scan" },
+  { href: "/atlas", label: "Conditions" },
+  { href: "/benchmarks", label: "Eye test" },
+  { href: "/research", label: "How it works" },
+];
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";

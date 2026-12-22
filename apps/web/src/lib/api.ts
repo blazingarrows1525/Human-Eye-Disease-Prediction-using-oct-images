@@ -1,145 +1,76 @@
 import { API_BASE_URL } from "./content";
 
-export interface ApiHealth {
-  status: string;
-  service: string;
-  version: string;
-  environment: string;
-  cuda_available: boolean;
-  gpu_name: string | null;
-  model_loaded: boolean;
-  active_model_id: string | null;
-  disclaimer: string;
-}
-
-export interface ImageQualityReport {
-  mean_luminance: number;
-  contrast_std: number;
-  dark_background_ratio: number;
-  color_saturation_spread: number;
-  likely_grayscale_oct: boolean;
-  warnings: string[];
-}
-
-export interface InspectResponse {
-  request_id: string;
-  format: string;
-  mode: string;
-  width: number;
-  height: number;
-  size_bytes: number;
-  quality: ImageQualityReport;
-  disclaimer: string;
-}
-
-export interface PredictionResponse {
-  request_id: string;
+export interface Reading {
   model_id: string;
-  runtime: string;
   predicted_class: string;
   confidence: number;
   probabilities: Record<string, number>;
-  temperature: number;
-  urgency: string;
+  /** True when wet AMD or diabetic swelling is likely enough to deserve a prompt check, whatever came first. */
   referral_alert: boolean;
-  ood: {
-    is_ood: boolean;
-    reasons: string[];
-    energy_score: number | null;
-    entropy: number | null;
-    mahalanobis_distance: number | null;
-  };
+  ood: { is_ood: boolean; reasons: string[] };
   gradcam_overlay_data_url: string | null;
-  image_metadata: {
-    format: string;
-    width: number;
-    height: number;
-    size_bytes: number;
-    quality: ImageQualityReport;
-  };
-  inference_ms: number;
-  disclaimer: string;
 }
 
-export async function fetchApiHealth(): Promise<ApiHealth | null> {
+/** An error whose message is written for the visitor. */
+export class ReaderError extends Error {}
+
+const MAX_UPLOAD_BYTES = 4_000_000; // the API's host refuses requests over 4.5 MB
+const MAX_SIDE = 2400;
+
+const EXPLANATIONS: Record<number, string> = {
+  413: "This file is too large for the reader. Export it at under 4 MB and try again.",
+  503: "The reader is still starting up. Try again in a minute.",
+  504: "The reader took too long to start. Try again, it should be quicker now.",
+};
+
+/** The API sleeps when nobody uses it. Waking it as the page opens hides most of the wait. */
+export function wakeReader(): void {
+  fetch(`${API_BASE_URL}/v1/health`, { cache: "no-store" }).catch(() => {});
+}
+
+async function shrinkIfTooLarge(file: Blob): Promise<Blob> {
+  if (file.size <= MAX_UPLOAD_BYTES) return file;
+  const picture = await createImageBitmap(file).catch(() => null);
+  if (!picture) throw new ReaderError("This file is over 4 MB and your browser can’t shrink it. Save it as a JPEG or PNG and try again.");
+  const scale = Math.min(1, MAX_SIDE / Math.max(picture.width, picture.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(picture.width * scale);
+  canvas.height = Math.round(picture.height * scale);
+  canvas.getContext("2d")?.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const smaller = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.92));
+  if (!smaller) throw new ReaderError("Your browser couldn’t shrink this file. Export it at under 4 MB and try again.");
+  return smaller;
+}
+
+async function post(path: string, body: BodyInit, signal?: AbortSignal, headers?: HeadersInit): Promise<Response> {
+  let response: Response;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    const res = await fetch(`${API_BASE_URL}/v1/health`, {
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    return (await res.json()) as ApiHealth;
+    response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", body, signal, headers });
   } catch {
-    return null;
+    throw new ReaderError("The reader can’t be reached. Check your connection and try again.");
   }
+  if (response.ok) return response;
+  const reply = await response.json().catch(() => null);
+  throw new ReaderError(
+    typeof reply?.detail === "string"
+      ? reply.detail
+      : (EXPLANATIONS[response.status] ?? "The reader couldn’t finish. Try again in a minute."),
+  );
 }
 
-export async function inspectScan(file: File): Promise<InspectResponse> {
+export async function readScan(file: Blob, signal: AbortSignal): Promise<Reading> {
   const form = new FormData();
-  form.append("file", file);
-  const res = await fetch(`${API_BASE_URL}/v1/inspect`, {
-    method: "POST",
-    body: form,
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({ detail: "Validation failed." }));
-    throw new Error(typeof body.detail === "string" ? body.detail : "Image inspection failed.");
-  }
-  return (await res.json()) as InspectResponse;
+  form.append("file", await shrinkIfTooLarge(file), "scan");
+  return (await (await post("/v1/analyze?include_gradcam=true", form, signal)).json()) as Reading;
 }
 
-export type AnalyzeResult =
-  | { ok: true; data: PredictionResponse }
-  | { ok: false; code: "MODEL_NOT_TRAINED" | "OFFLINE" | "ERROR"; message: string };
-
-export async function analyzeScan(file: File): Promise<AnalyzeResult> {
-  try {
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch(`${API_BASE_URL}/v1/analyze?include_gradcam=true`, {
-      method: "POST",
-      body: form,
-    });
-    if (res.ok) {
-      return { ok: true, data: (await res.json()) as PredictionResponse };
-    }
-    const body = await res.json().catch(() => null);
-    if (res.status === 503 && body?.detail?.code === "MODEL_NOT_TRAINED") {
-      return { ok: false, code: "MODEL_NOT_TRAINED", message: body.detail.message };
-    }
-    const msg =
-      typeof body?.detail === "string"
-        ? body.detail
-        : body?.detail?.message || `API returned HTTP ${res.status}.`;
-    return { ok: false, code: "ERROR", message: msg };
-  } catch {
-    return {
-      ok: false,
-      code: "OFFLINE",
-      message: "FastAPI inference service is unreachable. Start it on port 8000 or explore the interactive demo previews.",
-    };
-  }
-}
-
-export async function downloadPdfReport(payload: {
+export async function makeReport(report: {
   case_label: string;
   predicted_class: string;
   confidence: number;
   probabilities: Record<string, number>;
+  unsure: boolean;
   model_id: string;
-  is_demo_preview: boolean;
-  notes?: string;
 }): Promise<Blob> {
-  const res = await fetch(`${API_BASE_URL}/v1/report/pdf`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    throw new Error("PDF generation endpoint unavailable. Ensure FastAPI is running.");
-  }
-  return res.blob();
+  return (await post("/v1/report/pdf", JSON.stringify(report), undefined, { "Content-Type": "application/json" })).blob();
 }
