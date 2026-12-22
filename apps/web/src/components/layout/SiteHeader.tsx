@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Eye, Menu, X } from "lucide-react";
+import { ArrowUpRight, Eye } from "lucide-react";
 import { fetchApiHealth, type ApiHealth } from "@/lib/api";
 
 const NAV_LINKS = [
@@ -32,109 +32,128 @@ export function SiteHeader() {
     };
   }, [pathname]);
 
-  const statusText = !checked
-    ? "API Check"
-    : health?.model_loaded
-      ? "Model Live"
-      : health
-        ? "API Online"
-        : "Preview Mode";
-
-  const statusColor = health?.model_loaded
-    ? "bg-teal-400"
-    : health
-      ? "bg-sky-400"
-      : "bg-amber-400";
+  const statusText = !checked ? "Checking" : health?.model_loaded ? "Live" : health ? "Online" : "Preview";
+  const statusColor = health?.model_loaded ? "bg-teal-400" : health ? "bg-sky-400" : "bg-amber-400";
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-slate-400/10 bg-[#04070d]/82 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-lg font-semibold tracking-tight text-white transition-opacity hover:opacity-90"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-400/10 text-sky-300">
-            <Eye className="h-4 w-4" />
-          </span>
-          <span>
-            RetinaScope <span className="text-sky-400">AI</span>
-          </span>
-        </Link>
-
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-          {NAV_LINKS.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-slate-800/80 text-white"
-                    : "text-slate-300 hover:bg-slate-800/40 hover:text-white"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="hidden items-center gap-3 md:flex">
-          <div
-            className="flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-900/70 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-slate-300"
-            title={
-              health
-                ? `CUDA: ${health.cuda_available ? health.gpu_name ?? "Yes" : "CPU"} · Model Loaded: ${health.model_loaded}`
-                : "Backend API offline — using interactive reference preview"
-            }
-          >
-            <span className={`h-2 w-2 rounded-full ${statusColor}`} />
-            <Activity className="h-3 w-3 text-slate-400" />
-            <span>{statusText}</span>
-          </div>
+    <>
+      {/* Floating Fluid-Island Glass Navigation Pill */}
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-4 sm:pt-5">
+        <div className="pointer-events-auto flex h-13 w-full max-w-5xl items-center justify-between gap-3 rounded-full border border-white/12 bg-[#04070d]/72 pr-1.5 pl-4 shadow-[0_12px_40px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl sm:w-auto sm:gap-5">
           <Link
-            href="/studio"
-            className="inline-flex h-9 items-center rounded-md bg-sky-400 px-4 text-sm font-semibold text-slate-950 transition-transform hover:bg-sky-300 active:scale-[0.98]"
+            href="/"
+            className="flex shrink-0 items-center gap-2 font-[family-name:var(--font-display)] text-sm font-semibold tracking-tight text-white transition-opacity hover:opacity-90"
           >
-            Open Studio
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-sky-400/35 bg-sky-400/10 text-sky-300">
+              <Eye className="h-3.5 w-3.5" />
+            </span>
+            <span className="whitespace-nowrap">
+              RetinaScope <span className="text-sky-400">AI</span>
+            </span>
           </Link>
-        </div>
 
-        <button
-          type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-slate-700 text-slate-200 md:hidden"
-          aria-expanded={open}
-          aria-label="Toggle navigation menu"
-          onClick={() => setOpen((prev) => !prev)}
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
+          <nav className="hidden items-center gap-0.5 md:flex" aria-label="Primary">
+            {NAV_LINKS.map((item) => {
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    active
+                      ? "bg-white/12 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                      : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
 
-      {open && (
-        <div className="border-t border-slate-800 bg-[#05080f] px-5 py-4 md:hidden">
-          <div className="flex flex-col gap-2">
-            {NAV_LINKS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                className="flex h-11 items-center rounded-md px-3 text-base font-medium text-slate-200 hover:bg-slate-800/60"
-              >
-                {item.label}
-              </Link>
-            ))}
+          <div className="hidden items-center gap-2.5 md:flex">
+            <div
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-slate-300"
+              title={
+                health
+                  ? `Model Loaded: ${health.model_loaded} · ${health.active_model_id ?? "none"}`
+                  : "Backend API offline — using interactive reference preview"
+              }
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${statusColor}`} />
+              <span>{statusText}</span>
+            </div>
             <Link
               href="/studio"
-              onClick={() => setOpen(false)}
-              className="mt-2 flex h-11 items-center justify-center rounded-md bg-sky-400 text-sm font-semibold text-slate-950"
+              className="group inline-flex h-9 items-center gap-2 rounded-full bg-white py-1 pr-1 pl-3.5 text-xs font-semibold text-[#020408] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.97]"
             >
-              Open Studio
+              <span>Studio</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#020408] text-white transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </span>
             </Link>
           </div>
+
+          {/* Morphing Mobile Hamburger Button */}
+          <button
+            type="button"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-white md:hidden"
+            aria-expanded={open}
+            aria-label="Toggle navigation menu"
+            onClick={() => setOpen((prev) => !prev)}
+          >
+            <span
+              className={`absolute h-px w-4 bg-white transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                open ? "rotate-45" : "-translate-y-1.5"
+              }`}
+            />
+            <span
+              className={`absolute h-px w-4 bg-white transition-opacity duration-300 ${
+                open ? "opacity-0" : "opacity-100"
+              }`}
+            />
+            <span
+              className={`absolute h-px w-4 bg-white transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                open ? "-rotate-45" : "translate-y-1.5"
+              }`}
+            />
+          </button>
         </div>
-      )}
-    </header>
+      </header>
+
+      {/* Full-Screen Frosted Glass Mobile Overlay Menu */}
+      <div
+        className={`fixed inset-0 z-40 flex flex-col justify-center bg-[#020408]/92 px-8 backdrop-blur-3xl transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] md:hidden ${
+          open ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      >
+        <nav className="flex flex-col gap-5" aria-label="Mobile Primary">
+          {NAV_LINKS.map((item, idx) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setOpen(false)}
+              style={{ transitionDelay: open ? `${idx * 65}ms` : "0ms" }}
+              className={`font-[family-name:var(--font-display)] text-4xl font-medium tracking-tight text-white transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                open ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
+              }`}
+            >
+              <span className="mr-4 font-mono text-xs text-sky-400">0{idx + 1}</span>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <Link
+          href="/studio"
+          onClick={() => setOpen(false)}
+          className="mt-10 inline-flex h-13 w-max items-center gap-3 rounded-full bg-white py-1.5 pr-1.5 pl-6 text-sm font-semibold text-[#020408]"
+        >
+          <span>Launch Diagnostic Studio</span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#020408] text-white">
+            <ArrowUpRight className="h-4 w-4" />
+          </span>
+        </Link>
+      </div>
+    </>
   );
 }

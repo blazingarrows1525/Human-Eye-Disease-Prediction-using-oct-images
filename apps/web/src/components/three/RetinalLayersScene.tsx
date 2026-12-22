@@ -57,6 +57,49 @@ function buildFovealSlabGeometry(
   return geo;
 }
 
+/**
+ * Generates an organic OCT speckle + micro-striation tissue texture for each histological slab
+ * so the 10-layer retina reads as translucent optical microscopy rather than flat solid plastic.
+ */
+function createHistologyTexture(hex: string, seedOffset: number): THREE.CanvasTexture {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.fillStyle = hex;
+  ctx.fillRect(0, 0, w, h);
+
+  let seed = 9187 + seedOffset * 419;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Horizontal laminar OCT striations
+  for (let y = 0; y < h; y += 2) {
+    const shade = (rand() - 0.5) * 0.22;
+    ctx.fillStyle = shade > 0 ? `rgba(255,255,255,${shade})` : `rgba(0,0,0,${-shade})`;
+    ctx.fillRect(0, y, w, 1 + (rand() > 0.65 ? 1 : 0));
+  }
+  // Fine multiplicative cellular speckle grain
+  for (let i = 0; i < 2400; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const r = 0.6 + rand() * 1.4;
+    ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.22)";
+    ctx.fillRect(x, y, r, r);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  return tex;
+}
+
 function RetinalStack({
   explodeFactor,
   activeCondition,
@@ -100,11 +143,21 @@ function RetinalStack({
     );
   }, [normalizedLayers, hasDrusen, hasHole]);
 
+  const textures = useMemo(() => {
+    return normalizedLayers.map(({ layer }, i) => createHistologyTexture(layer.color, i));
+  }, [normalizedLayers]);
+
   useEffect(() => {
     return () => {
       geometries.forEach((g) => g.dispose());
     };
   }, [geometries]);
+
+  useEffect(() => {
+    return () => {
+      textures.forEach((t) => t.dispose());
+    };
+  }, [textures]);
 
   useFrame((state, delta) => {
     if (!groupRef.current) return;
@@ -143,14 +196,17 @@ function RetinalStack({
               onSelectLayer?.(layer);
             }}
           >
-            <meshStandardMaterial
+            <meshPhysicalMaterial
+              map={textures[i]}
               color={layer.color}
-              roughness={isSelected ? 0.22 : 0.48}
-              metalness={0.12}
+              roughness={isSelected ? 0.18 : 0.34}
+              metalness={0.04}
+              clearcoat={0.55}
+              clearcoatRoughness={0.22}
               emissive={isSelected ? "#38bdf8" : isAffected ? layer.color : "#000000"}
-              emissiveIntensity={isSelected ? 0.65 : isAffected ? 0.28 : 0.0}
+              emissiveIntensity={isSelected ? 0.48 : isAffected ? 0.2 : 0.0}
               transparent
-              opacity={selectedLayerId ? (isSelected ? 0.98 : 0.42) : isAffected ? 0.95 : 0.82}
+              opacity={selectedLayerId ? (isSelected ? 0.98 : 0.42) : isAffected ? 0.94 : 0.84}
             />
           </mesh>
         );

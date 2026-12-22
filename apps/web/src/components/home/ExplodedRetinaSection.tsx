@@ -47,9 +47,9 @@ export function ExplodedRetinaSection() {
   return (
     <section
       ref={sectionRef}
-      className="relative border-t border-slate-800/80 bg-[#060a14] py-20 lg:py-28"
+      className="relative border-t border-white/10 bg-[#020408] py-24 lg:py-36"
     >
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+      <div className="mx-auto max-w-7xl px-6 sm:px-10">
         <div className="mb-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
             <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-sky-400">
@@ -84,37 +84,39 @@ export function ExplodedRetinaSection() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="glass-panel relative h-[440px] overflow-hidden rounded-2xl sm:h-[540px] lg:col-span-8">
-            <RetinalLayersScene
-              explodeFactor={explodeFactor}
-              activeCondition={activeCode}
-              affectedLayers={condition.affected_layers}
-              selectedLayerId={selectedLayer?.id ?? null}
-              onSelectLayer={setSelectedLayer}
-            />
-            <div className="pointer-events-none absolute top-4 left-4 rounded-md bg-[#05080f]/80 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-300">
-              Drag to orbit · Scroll or slide to separate
-            </div>
-            <div className="absolute right-4 bottom-4 left-4 flex items-center gap-4 rounded-xl border border-slate-700/70 bg-[#05080f]/85 px-4 py-3 backdrop-blur">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                Separation
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={explodeFactor}
-                onChange={(e) => {
-                  setManualOverride(true);
-                  setExplodeFactor(Number(e.target.value));
-                }}
-                aria-label="Retinal layer separation"
-                className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-slate-700 accent-sky-400"
+          <div className="bezel-outer lg:col-span-8">
+            <div className="bezel-inner relative h-[440px] overflow-hidden bg-[#04070d] sm:h-[540px]">
+              <RetinalLayersScene
+                explodeFactor={explodeFactor}
+                activeCondition={activeCode}
+                affectedLayers={condition.affected_layers}
+                selectedLayerId={selectedLayer?.id ?? null}
+                onSelectLayer={setSelectedLayer}
               />
-              <span className="w-10 text-right font-mono text-xs tabular-nums text-sky-300">
-                {Math.round(explodeFactor * 100)}%
-              </span>
+              <div className="pointer-events-none absolute top-4 left-4 rounded-full border border-white/12 bg-[#020408]/78 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-300 backdrop-blur">
+                Drag to orbit · Scroll or slide to separate
+              </div>
+              <div className="absolute right-4 bottom-4 left-4 flex items-center gap-4 rounded-full border border-white/12 bg-[#020408]/82 px-5 py-3 backdrop-blur">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                  Separation
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={explodeFactor}
+                  onChange={(e) => {
+                    setManualOverride(true);
+                    setExplodeFactor(Number(e.target.value));
+                  }}
+                  aria-label="Retinal layer separation"
+                  className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-sky-400"
+                />
+                <span className="w-10 text-right font-mono text-xs tabular-nums text-sky-300">
+                  {Math.round(explodeFactor * 100)}%
+                </span>
+              </div>
             </div>
           </div>
 
