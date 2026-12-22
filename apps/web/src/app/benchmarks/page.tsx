@@ -110,6 +110,57 @@ export default function BenchmarksPage() {
           </p>
         </div>
 
+        {/* Zero-Shot External Cross-Device Validation (OCTDL2024 + OCTID) */}
+        <div className="mb-10 grid gap-6 lg:grid-cols-2">
+          {V2_BENCHMARKS.external_cohorts.map((cohort) => (
+            <div key={cohort.name} className="glass-panel rounded-2xl p-6">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-white">
+                    {cohort.name}
+                  </h2>
+                  <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-sky-300">
+                    {cohort.scanner} · n = {cohort.total_scans}
+                  </p>
+                </div>
+                <span className="rounded-full bg-sky-400/15 px-2.5 py-1 font-mono text-[10px] uppercase text-sky-200">
+                  Zero-Shot External
+                </span>
+              </div>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left font-mono text-[11px]">
+                  <thead className="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-2 pr-3">Class</th>
+                      <th className="py-2 pr-3">n</th>
+                      <th className="py-2 pr-3">Result</th>
+                      <th className="py-2 pr-3">OOD</th>
+                      <th className="py-2">Breakdown</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70 text-slate-200">
+                    {cohort.rows.map((row) => (
+                      <tr key={row.label}>
+                        <td className="py-2.5 pr-3 font-semibold text-white">{row.label}</td>
+                        <td className="py-2.5 pr-3 tabular-nums text-slate-400">{row.n}</td>
+                        <td
+                          className={`py-2.5 pr-3 tabular-nums ${
+                            row.metric_value === "41.2%" ? "text-amber-300" : "text-teal-300"
+                          }`}
+                        >
+                          {row.metric_value}
+                        </td>
+                        <td className="py-2.5 pr-3 tabular-nums text-slate-400">{row.ood_flag_rate}</td>
+                        <td className="py-2.5 text-[10px] text-slate-400">{row.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* Summary KPI Strip */}
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
