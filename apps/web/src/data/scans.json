@@ -1,0 +1,417 @@
+{
+ "model": "tier1_convnext_small_two_scanners_v31",
+ "scans": {
+  "cnv": {
+   "src": "/scans/cnv.jpg",
+   "view": "/scans/cnv-view.webp",
+   "thumb": "/scans/cnv-thumb.webp",
+   "heat": "/scans/cnv-heat.webp",
+   "width": 762,
+   "height": 334,
+   "box": [
+    0.0039,
+    0.1472,
+    0.9961,
+    0.8206
+   ],
+   "answer": {
+    "code": "CNV",
+    "confidence": 0.96963,
+    "unsure": false
+   }
+  },
+  "dme": {
+   "src": "/scans/dme.jpg",
+   "view": "/scans/dme-view.webp",
+   "thumb": "/scans/dme-thumb.webp",
+   "heat": "/scans/dme-heat.webp",
+   "width": 1530,
+   "height": 490,
+   "box": [
+    0.002,
+    0.006,
+    0.998,
+    0.994
+   ],
+   "answer": {
+    "code": "DME",
+    "confidence": 0.98729,
+    "unsure": false
+   }
+  },
+  "drusen": {
+   "src": "/scans/drusen.jpg",
+   "view": "/scans/drusen-view.webp",
+   "thumb": "/scans/drusen-thumb.webp",
+   "heat": "/scans/drusen-heat.webp",
+   "width": 762,
+   "height": 334,
+   "box": [
+    0.0039,
+    0.1411,
+    0.9961,
+    0.8145
+   ],
+   "answer": {
+    "code": "DRUSEN",
+    "confidence": 0.98535,
+    "unsure": false
+   }
+  },
+  "normal": {
+   "src": "/scans/normal.jpg",
+   "view": "/scans/normal-view.webp",
+   "thumb": "/scans/normal-thumb.webp",
+   "heat": "/scans/normal-heat.webp",
+   "width": 1530,
+   "height": 490,
+   "box": [
+    0.002,
+    0.006,
+    0.998,
+    0.994
+   ],
+   "answer": {
+    "code": "NORMAL",
+    "confidence": 0.98213,
+    "unsure": false
+   }
+  },
+  "drusen-second-scanner": {
+   "src": "/scans/drusen-second-scanner.jpg",
+   "view": "/scans/drusen-second-scanner-view.webp",
+   "thumb": "/scans/drusen-second-scanner-thumb.webp",
+   "heat": "/scans/drusen-second-scanner-heat.webp",
+   "width": 1092,
+   "height": 403,
+   "box": [
+    0.0027,
+    0.0073,
+    0.9973,
+    0.9927
+   ],
+   "answer": {
+    "code": "DRUSEN",
+    "confidence": 0.97333,
+    "unsure": false
+   }
+  },
+  "normal-second-scanner": {
+   "src": "/scans/normal-second-scanner.jpg",
+   "view": "/scans/normal-second-scanner-view.webp",
+   "thumb": "/scans/normal-second-scanner-thumb.webp",
+   "heat": "/scans/normal-second-scanner-heat.webp",
+   "width": 870,
+   "height": 316,
+   "box": [
+    0.0034,
+    0.0093,
+    0.9966,
+    0.9907
+   ],
+   "answer": {
+    "code": "NORMAL",
+    "confidence": 0.95875,
+    "unsure": false
+   }
+  },
+  "macular-hole": {
+   "src": "/scans/macular-hole.jpg",
+   "view": "/scans/macular-hole-view.webp",
+   "thumb": "/scans/macular-hole-thumb.webp",
+   "heat": "/scans/macular-hole-heat.webp",
+   "width": 1096,
+   "height": 405,
+   "box": [
+    0.0027,
+    0.0073,
+    0.9973,
+    0.9927
+   ],
+   "answer": {
+    "code": "DME",
+    "confidence": 0.38234,
+    "unsure": true
+   }
+  },
+  "membrane": {
+   "src": "/scans/membrane.jpg",
+   "view": "/scans/membrane-view.webp",
+   "thumb": "/scans/membrane-thumb.webp",
+   "heat": "/scans/membrane-heat.webp",
+   "width": 876,
+   "height": 316,
+   "box": [
+    0.0034,
+    0.0093,
+    0.9966,
+    0.9907
+   ],
+   "answer": {
+    "code": "DRUSEN",
+    "confidence": 0.41254,
+    "unsure": true
+   }
+  },
+  "vein-occlusion": {
+   "src": "/scans/vein-occlusion.jpg",
+   "view": "/scans/vein-occlusion-view.webp",
+   "thumb": "/scans/vein-occlusion-thumb.webp",
+   "heat": "/scans/vein-occlusion-heat.webp",
+   "width": 872,
+   "height": 302,
+   "box": [
+    0.0034,
+    0.0097,
+    0.9966,
+    0.9903
+   ],
+   "answer": {
+    "code": "DME",
+    "confidence": 0.62029,
+    "unsure": true
+   }
+  },
+  "spot-domes": {
+   "src": "/scans/spot-domes.jpg",
+   "view": "/scans/spot-domes-view.webp",
+   "thumb": "/scans/spot-domes-thumb.webp",
+   "heat": "/scans/spot-domes-heat.webp",
+   "width": 1094,
+   "height": 406,
+   "box": [
+    0.0027,
+    0.0073,
+    0.9973,
+    0.9927
+   ],
+   "answer": {
+    "code": "DRUSEN",
+    "confidence": 0.94435,
+    "unsure": false
+   }
+  },
+  "spot-even": {
+   "src": "/scans/spot-even.jpg",
+   "view": "/scans/spot-even-view.webp",
+   "thumb": "/scans/spot-even-thumb.webp",
+   "heat": "/scans/spot-even-heat.webp",
+   "width": 874,
+   "height": 313,
+   "box": [
+    0.0034,
+    0.0094,
+    0.9966,
+    0.9906
+   ],
+   "answer": {
+    "code": "NORMAL",
+    "confidence": 0.97403,
+    "unsure": false
+   }
+  },
+  "spot-mound": {
+   "src": "/scans/spot-mound.jpg",
+   "view": "/scans/spot-mound-view.webp",
+   "thumb": "/scans/spot-mound-thumb.webp",
+   "heat": "/scans/spot-mound-heat.webp",
+   "width": 1097,
+   "height": 405,
+   "box": [
+    0.0027,
+    0.0073,
+    0.9973,
+    0.9927
+   ],
+   "answer": {
+    "code": "CNV",
+    "confidence": 0.98837,
+    "unsure": false
+   }
+  },
+  "spot-tiny": {
+   "src": "/scans/spot-tiny.jpg",
+   "view": "/scans/spot-tiny-view.webp",
+   "thumb": "/scans/spot-tiny-thumb.webp",
+   "heat": "/scans/spot-tiny-heat.webp",
+   "width": 1530,
+   "height": 490,
+   "box": [
+    0.002,
+    0.006,
+    0.998,
+    0.994
+   ],
+   "answer": {
+    "code": "DRUSEN",
+    "confidence": 0.97146,
+    "unsure": false
+   }
+  },
+  "spot-nerve": {
+   "src": "/scans/spot-nerve.jpg",
+   "view": "/scans/spot-nerve-view.webp",
+   "thumb": "/scans/spot-nerve-thumb.webp",
+   "heat": "/scans/spot-nerve-heat.webp",
+   "width": 1530,
+   "height": 490,
+   "box": [
+    0.002,
+    0.006,
+    0.998,
+    0.994
+   ],
+   "answer": {
+    "code": "NORMAL",
+    "confidence": 0.97783,
+    "unsure": false
+   }
+  },
+  "spot-barely": {
+   "src": "/scans/spot-barely.jpg",
+   "view": "/scans/spot-barely-view.webp",
+   "thumb": "/scans/spot-barely-thumb.webp",
+   "heat": "/scans/spot-barely-heat.webp",
+   "width": 1094,
+   "height": 405,
+   "box": [
+    0.0027,
+    0.0073,
+    0.9973,
+    0.9927
+   ],
+   "answer": {
+    "code": "NORMAL",
+    "confidence": 0.67059,
+    "unsure": true
+   }
+  }
+ },
+ "missed": [
+  {
+   "source": "kermany",
+   "truth": "DME",
+   "confidence": 0.818,
+   "src": "/scans/missed-0.webp"
+  },
+  {
+   "source": "kermany",
+   "truth": "DME",
+   "confidence": 0.8766,
+   "src": "/scans/missed-1.webp"
+  },
+  {
+   "source": "kermany",
+   "truth": "DRUSEN",
+   "confidence": 0.8295,
+   "src": "/scans/missed-2.webp"
+  },
+  {
+   "source": "kermany",
+   "truth": "DRUSEN",
+   "confidence": 0.8273,
+   "src": "/scans/missed-3.webp"
+  },
+  {
+   "source": "kermany",
+   "truth": "DRUSEN",
+   "confidence": 0.9234,
+   "src": "/scans/missed-4.webp"
+  },
+  {
+   "source": "kermany",
+   "truth": "DRUSEN",
+   "confidence": 0.9208,
+   "src": "/scans/missed-5.webp"
+  },
+  {
+   "source": "kermany",
+   "truth": "DRUSEN",
+   "confidence": 0.9274,
+   "src": "/scans/missed-6.webp"
+  },
+  {
+   "source": "octdl",
+   "truth": "ERM:ERM",
+   "confidence": 0.8477,
+   "src": "/scans/missed-7.webp"
+  },
+  {
+   "source": "octid",
+   "truth": "MH",
+   "confidence": 0.9576,
+   "src": null
+  },
+  {
+   "source": "octid",
+   "truth": "AMD",
+   "confidence": 0.8585,
+   "src": null
+  },
+  {
+   "source": "octid",
+   "truth": "CSR",
+   "confidence": 0.9404,
+   "src": null
+  },
+  {
+   "source": "octid",
+   "truth": "CSR",
+   "confidence": 0.8394,
+   "src": null
+  }
+ ],
+ "uploads": {
+  "As exported": "/scans/upload-0.webp",
+  "Heavily compressed": "/scans/upload-1.webp",
+  "Squashed into a square": "/scans/upload-2.webp",
+  "Shrunk to 40%": "/scans/upload-3.webp",
+  "Speckle removed": "/scans/upload-4.webp",
+  "Smoothed and sharpened": "/scans/upload-5.webp",
+  "On a white page": "/scans/upload-6.webp",
+  "Phone screenshot": "/scans/upload-7.webp",
+  "Inside an app window": "/scans/upload-8.webp",
+  "Next to a retina photo": "/scans/upload-9.webp",
+  "Labels and an arrow": "/scans/upload-10.webp",
+  "Black and white swapped": "/scans/upload-11.webp",
+  "Too dark": "/scans/upload-12.webp",
+  "Too bright": "/scans/upload-13.webp",
+  "Zoomed in": "/scans/upload-14.webp",
+  "Flattened to half height": "/scans/upload-15.webp"
+ },
+ "steps": {
+  "whole": "/scans/step-whole.webp",
+  "heat": "/scans/step-heat.webp",
+  "input": "/scans/step-input.webp",
+  "upload": [
+   896,
+   676
+  ],
+  "box": [
+   0.0714,
+   0.1657,
+   0.9286,
+   0.8683
+  ],
+  "size": [
+   512,
+   256
+  ],
+  "probabilities": {
+   "CNV": 0.00888,
+   "DME": 0.00189,
+   "DRUSEN": 0.98535,
+   "NORMAL": 0.00388
+  }
+ },
+ "training": {
+  "kermany": {
+   "scans": 30635,
+   "patients": 2247
+  },
+  "octdl": {
+   "scans": 685,
+   "patients": 280
+  }
+ }
+}

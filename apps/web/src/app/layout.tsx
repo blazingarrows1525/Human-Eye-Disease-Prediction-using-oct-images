@@ -1,42 +1,38 @@
-import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
-import "./globals.css";
+import type { Metadata, Viewport } from "next";
+import { Atkinson_Hyperlegible_Next } from "next/font/google";
+import localFont from "next/font/local";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
-import { SmoothScroll } from "@/components/layout/SmoothScroll";
+import { ScanProvider } from "@/components/scan/ScanProvider";
+import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk" });
-const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono" });
+// Drawn by the Braille Institute for readers with low vision.
+const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson", adjustFontFallback: false });
+const optician = localFont({ src: "../fonts/Optician-Sans.woff2", variable: "--font-optician" });
 
 export const metadata: Metadata = {
-  title: "RetinaScope AI — Interactive 3D Retinal OCT Platform",
+  title: "RetinaScope AI: retinal OCT scans, read closely",
   description:
-    "Research-grade retinal Optical Coherence Tomography analysis platform featuring a PyTorch + RETFound-ready ML pipeline, hardened FastAPI inference, and interactive 3D anatomy.",
-  openGraph: {
-    title: "RetinaScope AI — Interactive 3D Retinal OCT Platform",
-    description:
-      "Explore 10-layer 3D retinal anatomy, live WebGL OCT topography, forensic model benchmarks, and leakage-free ophthalmic AI.",
-    type: "website",
-  },
+    "Follow light through a real eye, then upload an OCT scan. An open research model looks for wet AMD, diabetic macular edema and drusen, and says when it isn’t sure.",
+  // No title or description here, so each page is shared under its own.
+  openGraph: { type: "website" },
 };
+export const viewport: Viewport = { themeColor: "#000000" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
-    >
-      <body className="min-h-screen bg-[#020408] text-slate-100 antialiased">
+    <html lang="en" className={`${atkinson.variable} ${optician.variable}`}>
+      <body>
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-md focus:bg-sky-400 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-limbus"
         >
           Skip to main content
         </a>
-        <SmoothScroll />
         <SiteHeader />
-        <main id="main-content">{children}</main>
+        <main id="main-content">
+          <ScanProvider>{children}</ScanProvider>
+        </main>
         <SiteFooter />
       </body>
     </html>
