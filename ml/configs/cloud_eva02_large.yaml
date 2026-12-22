@@ -1,27 +1,38 @@
-experiment_name: tier3_eva02_large_cloud
+# A transformer with 304M parameters. Needs about 40 GB of GPU memory. Has no heat map: that needs a ConvNeXt.
+# Same recipe and data as local_convnext_small_v31.yaml. See docs/CLOUD_TRAINING_GUIDE.md.
+experiment_name: tier3_eva02_large_two_scanners
 seed: 42
 classes: [CNV, DME, DRUSEN, NORMAL]
 model:
   timm_name: eva02_large_patch14_448.mim_m38m_ft_in22k_in1k
   pretrained: true
-  image_size: 448
+  image_size: [336, 672]  # multiples of its 14-pixel patches
+  preprocess_mode: retinal_roi_letterbox
   drop_rate: 0.3
   drop_path_rate: 0.25
   grad_checkpointing: true
-  freeze_backbone_epochs: 2
+  freeze_backbone_epochs: 1
 training:
-  epochs: 20
+  epochs: 12
   batch_size: 8
   grad_accum_steps: 4
   num_workers: 8
   amp: true
+  strong_aug: true
+  upload_variation: true
   lr: 3.0e-5
   weight_decay: 5.0e-2
-  warmup_epochs: 3
+  warmup_epochs: 1
   loss: focal
   focal_gamma: 2.0
-  label_smoothing: 0.05
+  label_smoothing: 0.04
   use_class_weights: true
+  class_boost:
+    DRUSEN: 1.35
+    CNV: 1.05
+    DME: 1.05
+    NORMAL: 1.0
+    OTHER: 0.05
   ema_decay: 0.9995
-  early_stop_patience: 5
-output_dir: artifacts/tier3_eva02_large_cloud
+  early_stop_patience: 3
+output_dir: artifacts/tier3_eva02_large_two_scanners

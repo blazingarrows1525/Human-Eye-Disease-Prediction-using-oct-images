@@ -1,4 +1,4 @@
-"""Reproducible PyTorch training CLI for RetinaScope AI (Tier 0-3 backbones).
+"""Reproducible PyTorch training CLI for RetinaScope AI.
 
 Supports AMP fp16/bf16, gradient accumulation, gradient checkpointing, EMA weights,
 weighted focal loss / label smoothing, cosine warmup schedule, early stopping on
@@ -15,6 +15,9 @@ import math
 import os
 import random
 import time
+from collections import deque
+from collections.abc import Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +29,14 @@ import yaml
 from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader
 
-from ml.data.dataset import OCTDataset, build_transforms, build_weighted_sampler, compute_class_weights
+from ml.data import OTHER_DISEASE
+from ml.data.dataset import (
+    OCTDataset,
+    RandomUploadVariation,
+    build_transforms,
+    build_weighted_sampler,
+    compute_class_weights,
+)
 from ml.data.preprocessing import parse_hw
 from ml.models.factory import RetinaClassifier, WeightedFocalLoss
 from ml.models.safety import TemperatureScaler, compute_ece, fit_ood_detector, optimize_urgent_thresholds
@@ -55,6 +65,17 @@ def build_lr_lambda(total_steps: int, warmup_steps: int):
     return lr_lambda
 
 
+def prefetch(batches: Iterable[Any], depth: int = 3) -> Iterator[Any]:
+    """Load batches on a background thread: the GPU need not wait, and no loader process has to reserve memory."""
+    source = iter(batches)
+    end = object()
+    with ThreadPoolExecutor(1) as loader:
+        waiting = deque(loader.submit(next, source, end) for _ in range(depth))
+        while (batch := waiting.popleft().result()) is not end:
+            waiting.append(loader.submit(next, source, end))
+            yield batch
+
+
 def run_eval(
     model: RetinaClassifier,
     loader: DataLoader[tuple[torch.Tensor, int]],
@@ -66,7 +87,7 @@ def run_eval(
     all_embs: list[np.ndarray] = []
     all_labels: list[np.ndarray] = []
     with torch.no_grad():
-        for images, labels in loader:
+        for images, labels in prefetch(loader):
             images = images.to(device, non_blocking=True)
             with torch.amp.autocast(device_type=device.type, enabled=use_amp and device.type == "cuda"):
                 logits, embs = model.forward_with_features(images)
@@ -109,6 +130,7 @@ def train(
     image_hw = parse_hw(model_cfg["image_size"])
     preprocess_mode = str(model_cfg.get("preprocess_mode", "retinal_roi_letterbox"))
     strong_aug = bool(train_cfg.get("strong_aug", True))
+    vary_uploads = bool(train_cfg.get("upload_variation", False))
     class_boost_raw = train_cfg.get("class_boost", {})
     class_boost = (
         {str(k).upper(): float(v) for k, v in class_boost_raw.items()}
@@ -122,6 +144,7 @@ def train(
         build_transforms(image_hw, is_train=True, strong_aug=strong_aug),
         image_size=image_hw,
         preprocess_mode=preprocess_mode,
+        upload_variation=RandomUploadVariation() if vary_uploads else None,
     )
     val_ds = OCTDataset(
         val_df,
@@ -129,12 +152,21 @@ def train(
         build_transforms(image_hw, is_train=False),
         image_size=image_hw,
         preprocess_mode=preprocess_mode,
+        # Checkpoint choice, temperature and OOD limits must reflect awkward uploads too, not only clean exports.
+        upload_variation=RandomUploadVariation(p=1.0) if vary_uploads else None,
+        fixed_copies=vary_uploads,
     )
 
     batch_size = int(train_cfg["batch_size"])
     num_workers = int(train_cfg.get("num_workers", 2))
     sampler = (
-        build_weighted_sampler(train_ds.labels, len(classes), class_names=classes, boost_map=class_boost)
+        build_weighted_sampler(
+            train_ds.labels,
+            len(classes) + 1,
+            class_names=[*classes, OTHER_DISEASE],
+            boost_map=class_boost,
+            row_weights=train_df["weight"].tolist() if "weight" in train_df else None,
+        )
         if train_cfg.get("use_class_weights", True)
         else None
     )
@@ -162,21 +194,25 @@ def train(
         drop_rate=float(model_cfg.get("drop_rate", 0.25)),
         drop_path_rate=float(model_cfg.get("drop_path_rate", 0.2)),
         grad_checkpointing=bool(model_cfg.get("grad_checkpointing", False)),
-        retfound_checkpoint=model_cfg.get("retfound_checkpoint") or None,
+        retfound_checkpoint=model_cfg.get("retfound_checkpoint") if resume_from is None else None,
+        image_hw=image_hw,
     ).to(device)
-    prior_best_f1 = -1.0
+    use_amp = bool(train_cfg.get("amp", True)) and device.type == "cuda"
+    resumed_f1: float | None = None
     if resume_from is not None:
         ckpt = torch.load(resume_from, map_location="cpu", weights_only=False)
         model.load_state_dict(ckpt["state_dict"])
-        prior_best_f1 = float(ckpt.get("best_val_macro_f1", -1.0))
-        print(f"Resumed weights from {resume_from} (prior_best_val_macro_f1={prior_best_f1:.5f})", flush=True)
+        # The stored score may come from another validation set, so measure the starting point on this one.
+        start_logits, _, start_labels = run_eval(model, val_loader, device, use_amp)
+        resumed_f1 = float(f1_score(start_labels, start_logits.argmax(axis=1), average="macro", zero_division=0))
+        print(f"Resumed weights from {resume_from} (val_macro_f1 here={resumed_f1:.5f})", flush=True)
     ema_model = copy.deepcopy(model).to(device)
     ema_decay = float(train_cfg.get("ema_decay", 0.999))
 
     # Use gentle explicit class weights (without double-counting if weighted sampler is already active).
     if train_cfg.get("use_class_weights", True) and sampler is None:
         class_weights: torch.Tensor | None = compute_class_weights(
-            train_ds.labels, len(classes), class_names=classes, boost_map=class_boost
+            [i for i in train_ds.labels if i < len(classes)], len(classes), class_names=classes, boost_map=class_boost
         ).to(device)
     elif class_boost:
         boost_vec = [float(class_boost.get(c, 1.0)) for c in classes]
@@ -189,6 +225,7 @@ def train(
             gamma=float(train_cfg.get("focal_gamma", 2.0)),
             weight=class_weights,
             label_smoothing=float(train_cfg.get("label_smoothing", 0.05)),
+            normal_index=classes.index("NORMAL"),
         )
     else:
         criterion = nn.CrossEntropyLoss(
@@ -198,7 +235,6 @@ def train(
 
     epochs = int(max_epochs_override or train_cfg["epochs"])
     grad_accum = int(train_cfg.get("grad_accum_steps", 1))
-    use_amp = bool(train_cfg.get("amp", True)) and device.type == "cuda"
     freeze_epochs = int(model_cfg.get("freeze_backbone_epochs", 0))
 
     optimizer = torch.optim.AdamW(
@@ -213,7 +249,7 @@ def train(
 
     out_dir = Path(cfg["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
-    best_f1 = prior_best_f1
+    best_f1 = resumed_f1 if resumed_f1 is not None else -1.0
     best_epoch = 0
     patience = int(train_cfg.get("early_stop_patience", 5))
     bad_epochs = 0
@@ -226,7 +262,7 @@ def train(
         running_loss = 0.0
         optimizer.zero_grad(set_to_none=True)
 
-        for step, (images, labels) in enumerate(train_loader, start=1):
+        for step, (images, labels) in enumerate(prefetch(train_loader), start=1):
             images = images.to(device, non_blocking=True)
             labels = labels.to(device, non_blocking=True)
             with torch.amp.autocast(device_type=device.type, enabled=use_amp):
@@ -259,7 +295,7 @@ def train(
             "duration_s": duration_s,
         }
         history.append(record)
-        print(json.dumps(record))
+        print(json.dumps(record), flush=True)
 
         if macro_f1 > best_f1:
             best_f1 = macro_f1
@@ -308,6 +344,8 @@ def train(
         "device": str(device),
         "best_epoch": best_epoch,
         "best_val_macro_f1": round(best_f1, 5),
+        "resumed_val_macro_f1": round(resumed_f1, 5) if resumed_f1 is not None else None,
+        "val_images": len(val_ds),
         "checkpoint_path": str(best_path),
         "checkpoint_sha256": sha256_path(best_path) if best_path.exists() else None,
         "history": history,
