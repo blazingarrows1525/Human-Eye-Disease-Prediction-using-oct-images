@@ -5,12 +5,15 @@ import {
   Database,
   ScanEye,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { AttentionScrubber } from "@/components/home/AttentionScrubber";
+import { CinematicMotionScope } from "@/components/home/CinematicMotionScope";
 import { ExplodedRetinaSection } from "@/components/home/ExplodedRetinaSection";
-import { HeroEyeScene } from "@/components/three/HeroEyeScene";
-import { AUDIT_BASELINE } from "@/lib/content";
+import { HardwareInteroperabilitySection } from "@/components/home/HardwareInteroperabilitySection";
+import { HeroShowcase } from "@/components/home/HeroShowcase";
+import { OpticalJourneySection } from "@/components/home/OpticalJourneySection";
+import { PatientVisionSimulator } from "@/components/home/PatientVisionSimulator";
+import { AUDIT_BASELINE, V2_BENCHMARKS } from "@/lib/content";
 
 const UPGRADE_PILLARS = [
   {
@@ -32,7 +35,7 @@ const UPGRADE_PILLARS = [
     title: "Temp-File Race → Hardened In-Memory API",
     metric: "0 Disk Writes",
     detail:
-      "FastAPI backend verifies magic bytes, strips EXIF, enforces decompression-bomb guards, energy/entropy OOD gating, and ReportLab PDF exports.",
+      "FastAPI verifies magic bytes, strips EXIF, enforces decompression-bomb guards, energy/entropy OOD gating, and ReportLab PDF exports.",
   },
   {
     icon: ScanEye,
@@ -44,145 +47,144 @@ const UPGRADE_PILLARS = [
 ];
 
 export default function HomePage() {
+  const activeRun =
+    V2_BENCHMARKS.runs.find((r) => r.active_production) ?? V2_BENCHMARKS.runs[0];
+
   return (
-    <div className="bg-[#05080f]">
-      {/* 1. Full-Viewport 3D Hero */}
-      <section className="optical-grid relative flex min-h-screen items-center overflow-hidden pt-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_48%,rgba(56,189,248,0.14),transparent_44%)]"
-        />
+    <CinematicMotionScope>
+      <div className="bg-[#04070d]">
+        {/* 1. Full-Viewport Photorealistic 3D Eye Showcase */}
+        <HeroShowcase />
 
-        <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-8 px-5 py-12 sm:px-8 lg:grid-cols-12 lg:py-0">
-          <div className="space-y-6 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-400/10 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-widest text-sky-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Retinal OCT Research Platform · v2.0
-            </div>
-
-            <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold leading-[1.06] tracking-tight text-white sm:text-6xl lg:text-[64px]">
-              Precision OCT analysis, rebuilt from the retina up.
-            </h1>
-
-            <p className="max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Interactive 3D macular anatomy, GPU retinal topography, hardened FastAPI inference,
-              and a PyTorch backbone ladder spanning ConvNeXt, SwinV2, EVA-02, DINOv2, and RETFound.
-            </p>
-
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                href="/studio"
-                className="inline-flex h-12 items-center gap-2 rounded-md bg-sky-400 px-6 text-sm font-semibold text-slate-950 transition-transform hover:bg-sky-300 active:scale-[0.98]"
+        {/* 2. Documentary Real-Clinic Story Reveal Band */}
+        <section className="relative border-t border-slate-800/80 bg-[#04070d] py-20 lg:py-28">
+          <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <div
+                data-cine-clip
+                className="relative overflow-hidden rounded-2xl border border-slate-800/90 shadow-2xl"
               >
-                Launch Diagnostic Studio
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/atlas"
-                className="inline-flex h-12 items-center gap-2 rounded-md border border-slate-600/80 bg-slate-900/50 px-6 text-sm font-medium text-white transition-colors hover:border-slate-400 hover:bg-slate-800/70"
-              >
-                Explore Disease Atlas
-              </Link>
-            </div>
-
-            <div className="grid max-w-lg grid-cols-3 gap-4 border-t border-slate-800/90 pt-6 font-mono">
-              <div>
-                <p className="text-xl font-semibold tabular-nums text-white">10</p>
-                <p className="text-[11px] uppercase tracking-wider text-slate-500">3D Retinal Layers</p>
-              </div>
-              <div>
-                <p className="text-xl font-semibold tabular-nums text-sky-300">8</p>
-                <p className="text-[11px] uppercase tracking-wider text-slate-500">Atlas Conditions</p>
-              </div>
-              <div>
-                <p className="text-xl font-semibold tabular-nums text-amber-300">
-                  {AUDIT_BASELINE.test_summary.diseased_cleared_as_normal}
-                </p>
-                <p className="text-[11px] uppercase tracking-wider text-slate-500">Legacy False-Normal</p>
+                <img
+                  src="/images/clinic-oct-exam.jpg"
+                  alt="Ophthalmologist conducting a real-world spectral-domain OCT retinal scan with a patient inside a quiet clinical room"
+                  className="aspect-[16/9] w-full object-cover"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#04070d]/90 via-[#04070d]/35 to-transparent p-5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sky-300">
+                    Clinical Reality · 2-Second Non-Invasive Capture
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="relative h-[400px] sm:h-[520px] lg:col-span-6 lg:h-[640px]">
-            <HeroEyeScene />
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Scroll-Driven Exploded 10-Layer Retina */}
-      <ExplodedRetinaSection />
-
-      {/* 3. Optical Hardware Editorial Photography Band */}
-      <section className="relative border-t border-slate-800/80 bg-[#05080f] py-20 lg:py-28">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
-          <div className="overflow-hidden rounded-2xl border border-slate-800/90 lg:col-span-7">
-            <img
-              src="/images/hero-oct-scanner.jpg"
-              alt="Precision dark-studio ophthalmic OCT optical objective lens with cyan coherence laser plane"
-              className="aspect-[16/9] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
-            />
-          </div>
-          <div className="space-y-5 lg:col-span-5">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-teal-400">
-              Audit-Driven Engineering
-            </p>
-            <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              Every decision traces back to a verified failure mode.
-            </h2>
-            <p className="text-base leading-relaxed text-slate-400">
-              Before writing v2.0, we forensically audited the legacy Keras prototype: it crashed on
-              load under Keras 3, dropped DRUSEN validation F1 to 0.00 for three epochs, and wrote
-              client filenames directly to a shared temp folder. RetinaScope AI closes each gap by
-              design.
-            </p>
-            <Link
-              href="/benchmarks"
-              className="inline-flex items-center gap-2 text-sm font-medium text-sky-300 hover:text-sky-200"
-            >
-              Inspect full forensic audit charts
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Interactive OCT Attention Scrubber */}
-      <section className="border-t border-slate-800/80 bg-[#060a14] py-20 lg:py-28">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="mb-10 max-w-2xl">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-sky-400">
-              Explainability Preview
-            </p>
-            <h2 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              Compare raw B-scans with targeted anatomical focus.
-            </h2>
-            <p className="mt-3 text-base text-slate-400">
-              Drag the divider to preview how Grad-CAM++ saliency regions highlight subretinal
-              membranes, intraretinal cysts, and drusen mounds. Live model overlays activate
-              automatically once verified checkpoints are mounted.
-            </p>
-          </div>
-          <AttentionScrubber />
-        </div>
-      </section>
-
-      {/* 5. Four Upgrade Pillars + Macro Cornea Photography */}
-      <section className="border-t border-slate-800/80 bg-[#05080f] py-20 lg:py-28">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-6 lg:col-span-7">
-              <p className="font-mono text-xs uppercase tracking-[0.2em] text-amber-400">
-                Platform Architecture
+            <div data-cine-reveal className="space-y-5 lg:col-span-5">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-teal-400">
+                Why Sub-Micron Screening Matters
               </p>
               <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                Built to scale beyond a notebook demo.
+                Early macular change is silent until central sight fades.
               </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <p className="text-base leading-relaxed text-slate-400">
+                Subtle sub-RPE drusen mounds and early intraretinal edema appear on SD-OCT years
+                before patients notice wavy doorframes. RetinaScope AI pairs transparent deep-learning
+                research pipelines with photorealistic patient education so every pixel is easy to
+                understand and audit.
+              </p>
+              <div className="grid grid-cols-2 gap-4 border-t border-slate-800/80 pt-5 font-mono">
+                <div>
+                  <p className="text-2xl font-semibold tabular-nums text-amber-300">
+                    {AUDIT_BASELINE.test_summary.diseased_cleared_as_normal}
+                  </p>
+                  <p className="text-[11px] uppercase tracking-wider text-slate-500">
+                    Legacy False-Normals
+                  </p>
+                </div>
+                <div>
+                  <p className="text-2xl font-semibold tabular-nums text-teal-300">
+                    ~2 sec
+                  </p>
+                  <p className="text-[11px] uppercase tracking-wider text-slate-500">
+                    Non-Contact B-Scan
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Real-Life Patient Perspective Vision Simulator */}
+        <PatientVisionSimulator />
+
+        {/* 4. Macro Slit-Lamp Optical Journey Hotspots */}
+        <OpticalJourneySection />
+
+        {/* 5. Scroll-Driven Exploded 10-Layer 3D Retina */}
+        <ExplodedRetinaSection />
+
+        {/* 6. Multi-Vendor OCT Geometry Interoperability */}
+        <HardwareInteroperabilitySection />
+
+        {/* 7. Interactive OCT Biomarker Attention Scrubber */}
+        <section className="border-t border-slate-800/80 bg-[#060a14] py-20 lg:py-28">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8">
+            <div data-cine-reveal className="mb-10 max-w-2xl">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-sky-400">
+                Explainability Preview
+              </p>
+              <h2 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                Compare raw B-scans with targeted anatomical focus.
+              </h2>
+              <p className="mt-3 text-base text-slate-400">
+                Drag the divider to preview how Grad-CAM++ saliency regions highlight subretinal
+                membranes, intraretinal cysts, and drusen mounds. Live Grad-CAM++ overlays run
+                automatically inside the Diagnostic Studio.
+              </p>
+            </div>
+            <AttentionScrubber />
+          </div>
+        </section>
+
+        {/* 8. Full-Bleed Ultra-Widefield Fundus & Architecture Band */}
+        <section className="relative overflow-hidden border-t border-slate-800/80 bg-[#04070d] py-20 lg:py-28">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8">
+            <div
+              data-cine-clip
+              className="relative mb-14 overflow-hidden rounded-2xl border border-slate-800/90"
+            >
+              <img
+                data-cine-parallax="10"
+                src="/images/retinal-fundus-macro.jpg"
+                alt="Ultra-widefield retinal fundus macro photograph showing optic disc, branching retinal vessels, and central macula"
+                className="aspect-[21/9] w-full scale-110 object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#04070d] via-[#04070d]/30 to-transparent" />
+              <div className="absolute right-6 bottom-6 left-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-300">
+                    Posterior Pole · En-Face Macro Grounding
+                  </p>
+                  <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-white sm:text-4xl">
+                    Built to scale beyond a notebook demo.
+                  </h2>
+                </div>
+                <Link
+                  href="/benchmarks"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md border border-slate-600/80 bg-[#04070d]/75 px-4 font-mono text-xs uppercase tracking-wider text-sky-300 backdrop-blur hover:border-sky-400 hover:text-white"
+                >
+                  Inspect Full Benchmarks
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+              <div className="grid gap-4 sm:grid-cols-2 lg:col-span-8">
                 {UPGRADE_PILLARS.map((item) => {
                   const Icon = item.icon;
                   return (
                     <div
                       key={item.title}
+                      data-cine-reveal
                       className="rounded-xl border border-slate-800/90 bg-[#0b1120]/70 p-5 transition-colors hover:border-sky-400/35"
                     >
                       <div className="flex items-center justify-between">
@@ -199,60 +201,89 @@ export default function HomePage() {
                   );
                 })}
               </div>
-            </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-800/90 lg:col-span-5">
-              <img
-                src="/images/macro-iris-clinical.jpg"
-                alt="Extreme macro clinical photograph of a healthy human iris and cornea"
-                className="aspect-[4/3] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
-              />
+              {/* Honest Live Benchmark Snapshot */}
+              <div data-cine-reveal className="glass-panel rounded-2xl p-6 lg:col-span-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-teal-400">
+                  Deployed Baseline Snapshot
+                </p>
+                <h3 className="mt-2 font-[family-name:var(--font-display)] text-lg font-semibold text-white">
+                  {activeRun.label}
+                </h3>
+                <p className="mt-1 font-mono text-[11px] text-slate-400">
+                  {activeRun.family} · {activeRun.params_m}M params
+                </p>
+                <div className="mt-5 grid grid-cols-2 gap-3 font-mono">
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <span className="block text-[10px] uppercase text-slate-500">Unseen Test n</span>
+                    <span className="text-lg font-semibold tabular-nums text-white">
+                      {V2_BENCHMARKS.split_audit.test_images.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <span className="block text-[10px] uppercase text-slate-500">DRUSEN Recall</span>
+                    <span className="text-lg font-semibold tabular-nums text-amber-300">
+                      {activeRun.drusen_recall !== null ? `${(activeRun.drusen_recall * 100).toFixed(1)}%` : "—"}
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-4 text-xs leading-relaxed text-amber-200/90">
+                  {V2_BENCHMARKS.scientific_caveat}
+                </p>
+                <Link
+                  href="/benchmarks"
+                  className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 hover:text-sky-200"
+                >
+                  Open full forensic audit &amp; leaderboard
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* 6. Editorial Research Lab CTA Band */}
-      <section className="relative overflow-hidden border-t border-slate-800/80 py-24 lg:py-32">
-        <img
-          src="/images/clinical-workstation.jpg"
-          alt="Ophthalmic research workstation at dusk displaying monochrome retinal waveforms"
-          className="absolute inset-0 h-full w-full object-cover opacity-35"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#05080f] via-[#05080f]/85 to-[#05080f]/60"
-        />
-        <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="max-w-xl space-y-5">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-sky-400">
-              Ready for Inspection
-            </p>
-            <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold tracking-tight text-white sm:text-5xl">
-              Test your own OCT B-scan in 3D right now.
-            </h2>
-            <p className="text-base leading-relaxed text-slate-300">
-              Upload any scan to validate image integrity in memory, inspect its live GPU luminance
-              topography mesh, and export a structured research summary PDF.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Link
-                href="/studio"
-                className="inline-flex h-12 items-center gap-2 rounded-md bg-sky-400 px-6 text-sm font-semibold text-slate-950 hover:bg-sky-300"
-              >
-                Open Diagnostic Studio
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/research"
-                className="inline-flex h-12 items-center gap-2 rounded-md border border-slate-500/80 bg-[#05080f]/60 px-6 text-sm font-medium text-white backdrop-blur hover:border-white"
-              >
-                Read Pipeline &amp; API Docs
-              </Link>
+        {/* 9. Final Editorial Clinical Workstation CTA */}
+        <section className="relative overflow-hidden border-t border-slate-800/80 py-24 lg:py-32">
+          <img
+            src="/images/clinical-workstation.jpg"
+            alt="Ophthalmic research workstation at dusk displaying monochrome retinal waveforms"
+            className="absolute inset-0 h-full w-full object-cover opacity-40"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#04070d] via-[#04070d]/85 to-[#04070d]/55"
+          />
+          <div data-cine-reveal className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8">
+            <div className="max-w-xl space-y-5">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-sky-400">
+                Ready for Inspection
+              </p>
+              <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+                Test your own OCT B-scan in 3D right now.
+              </h2>
+              <p className="text-base leading-relaxed text-slate-300">
+                Upload any scan to validate image integrity in memory, inspect side-by-side 2D
+                B-scans and GPU luminance topography meshes, and export a structured research PDF.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Link
+                  href="/studio"
+                  className="inline-flex h-12 items-center gap-2 rounded-md bg-sky-400 px-6 text-sm font-semibold text-slate-950 hover:bg-sky-300"
+                >
+                  Open Diagnostic Studio
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/research"
+                  className="inline-flex h-12 items-center gap-2 rounded-md border border-slate-500/80 bg-[#04070d]/60 px-6 text-sm font-medium text-white backdrop-blur hover:border-white"
+                >
+                  Read Pipeline &amp; API Docs
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    </CinematicMotionScope>
   );
 }

@@ -17,17 +17,16 @@
 
 :root {
   color-scheme: dark;
-  background-color: #05080f;
+  background-color: #04070d;
   color: #f8fafc;
 }
 
 html {
-  scroll-behavior: smooth;
-  background-color: #05080f;
+  background-color: #04070d;
 }
 
 body {
-  background-color: #05080f;
+  background-color: #04070d;
   color: #f8fafc;
   font-family: var(--font-sans);
   overflow-x: hidden;

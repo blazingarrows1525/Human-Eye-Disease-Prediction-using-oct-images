@@ -47,7 +47,7 @@ export function SiteHeader() {
       : "bg-amber-400";
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-slate-400/10 bg-[#05080f]/80 backdrop-blur-xl">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-slate-400/10 bg-[#04070d]/82 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
         <Link
           href="/"
