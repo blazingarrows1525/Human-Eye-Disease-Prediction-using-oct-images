@@ -1,75 +1,99 @@
-# Cloud & Local Training Guide (Tier 0–3 Models)
+# Training guide
 
-This guide covers preparing **leakage-free patient-disjoint splits** and training from your local **RTX 3060 (6 GB VRAM)** up to cloud **A100 (40/80 GB)** GPUs for frontier vision & retinal foundation models.
+From downloading the scans to updating the website's numbers. Run every command from the root of the repository, after
+installing [PyTorch for your GPU](https://pytorch.org/get-started/locally/) and then the rest with `pip install -e ".[ml]"`.
 
----
+## More data before more parameters
 
-## 1. Datasets (Proper Attribution — Not "RIDB")
+The current model has 49 million parameters. The one before it was the same size, and called 47 test scans of sick eyes normal.
+This one did that 12 times. The difference came from three changes to the data:
 
-1. **Kermany OCT2017** (primary 4-class: `CNV`, `DME`, `DRUSEN`, `NORMAL`, ~84,484 scans)  
-   *Citation:* Kermany et al., *Cell* 172(5):1122–1131 (2018), Mendeley Data (`doi:10.17632/rscbjbr9sj`).
-2. **OCTDL** (7-class clinical generalization: `AMD`, `DME`, `ERM`, `RAO`, `RVO`, `VID`, `NORMAL`, 2,064 scans / 821 patients)  
-   *Citation:* Kulyabin et al., *Scientific Data* 11:365 (2024).
-3. **OCTID** (5-class cross-device robustness: `NO`, `MH`, `AMD`, `CSR`, `DR`, ~572 scans)  
-   *Citation:* Gholami et al., *Computers & Electrical Engineering* (2020).
+- a second brand of scanner, with only 685 scans
+- scans of diseases outside the four classes, which teach "not normal, unsure which"
+- scans altered the way real uploads are: squashed, cropped, compressed, screenshotted
 
----
+One more round on the same data changed nothing. So if you can add only one thing, add scans from another scanner. The larger
+models below come second.
 
-## 2. Build Zero-Leakage Patient-Disjoint Splits
+## 1. Get the scans
 
-```bash
-python -m ml.data.prepare_splits \
-  --data-root data/kermany_oct2017 \
-  --format kermany \
-  --out-dir artifacts/splits/kermany \
-  --seed 42
-```
+| Collection | Scanner | Used for | License |
+| :-- | :-- | :-- | :-- |
+| [Kermany et al.](https://data.mendeley.com/datasets/rscbjbr9sj/3) | Heidelberg Spectralis | Training and testing | CC BY 4.0 |
+| [OCTDL](https://data.mendeley.com/datasets/sncdhf53xc/4) | Optovue Avanti | Training and testing | CC BY 4.0 |
+| [OCTID](https://borealisdata.ca/dataverse/OCTID) | Zeiss Cirrus | Testing only | Check with the authors |
 
-Verify `artifacts/splits/kermany/leakage_audit.json` shows `"leakage_free": true` and `0` across all patient/SHA overlaps.
+`python -m ml.data.fetch_kermany_hf --split all` downloads the Kermany scans from a mirror on Hugging Face.
 
----
+## 2. Split them by patient
 
-## 3. Train Locally on RTX 3060 (6 GB VRAM, PyTorch CUDA)
-
-> **Windows Note:** TensorFlow ≥ 2.11 is CPU-only on native Windows. PyTorch `2.14.0+cu126` runs natively on your RTX 3060.
+No person may appear in both training and testing. The first command also removes duplicate scans and writes a
+`leakage_audit.json` that has to say `"leakage_free": true`.
 
 ```bash
-# Tier 0: Fixed MobileNetV3 baseline (no 1000-class softmax bottleneck)
-python -m ml.train --config ml/configs/local_mobilenetv3.yaml --manifest artifacts/splits/kermany/manifest.csv
+python -m ml.data.prepare_splits --data-root data/kermany_balanced_30k --out-dir artifacts/splits/kermany_41k
 
-# Tier 1: ConvNeXt-Small (AMP fp16 + gradient checkpointing + accum=4)
-python -m ml.train --config ml/configs/local_convnext_small.yaml --manifest artifacts/splits/kermany/manifest.csv
+python -m ml.data.merge_octdl --base artifacts/splits/kermany_41k/manifest.csv \
+  --scans data/external/octdl_full/images --labels data/external/octdl_full/OCTDL_labels.csv \
+  --named data/external/octdl_names --out artifacts/splits/kermany_octdl/manifest.csv
+
+python -m ml.data.label_octid --originals data/external/octid --processed data/external/octid_labeled/images \
+  --out artifacts/splits/octid/manifest.csv
 ```
 
----
+## 3. Train
 
-## 4. Train Heavy Tier 2–3 Backbones on Cloud GPUs (Colab / Kaggle / RunPod / Modal / HF Jobs)
-
-| Config | Model | Params | Minimum GPU |
-| :--- | :--- | :--- | :--- |
-| `ml/configs/cloud_convnext_large.yaml` | `convnext_large_mlp` (`384²`) | 198M | A10G (24 GB) / A100 |
-| `ml/configs/cloud_eva02_large.yaml` | `eva02_large_patch14_448` (`448²`) | 304M | A100 (40/80 GB) |
-| `ml/configs/cloud_retfound_oct.yaml` | **RETFound OCT** (ViT-L MAE) | 304M | L4 / A100 (supply weights path) |
+**On a laptop GPU with 6 GB.** Train the base model, then continue from it on both scanners. The second round took about an hour
+on an RTX 3060. The released model had one extra epoch in between, on the Kermany scans alone.
 
 ```bash
-python -m ml.train --config ml/configs/cloud_convnext_large.yaml --manifest artifacts/splits/kermany/manifest.csv
-python -m ml.train --config ml/configs/cloud_eva02_large.yaml --manifest artifacts/splits/kermany/manifest.csv
+python -m ml.train --config ml/configs/local_convnext_small_30k.yaml --manifest artifacts/splits/kermany_41k/manifest.csv
+
+python -m ml.train --config ml/configs/local_convnext_small_v31.yaml --manifest artifacts/splits/kermany_octdl/manifest.csv \
+  --resume artifacts/tier1_convnext_small_roi_256x512_v21/best.pt
 ```
 
----
+**On a cloud GPU.** These use the same data and recipe. The tests check that each one builds and accepts its images, but nobody
+has trained them yet, so the memory figures are estimates.
 
-## 5. Evaluate, Calibrate & Export to Verified ONNX Bundle
+| Config | Model | Parameters | Image | GPU memory |
+| :-- | :-- | --: | --: | --: |
+| `cloud_convnext_large.yaml` | ConvNeXt Large | 199M | 768 × 384 | 24 GB |
+| `cloud_retfound_oct.yaml` | RETFound, pretrained on OCT scans | 304M | 448 × 224 | 24 GB |
+| `cloud_eva02_large.yaml` | EVA-02 Large | 304M | 672 × 336 | 40 GB |
 
 ```bash
-python -m ml.evaluate \
-  --checkpoint artifacts/tier1_convnext_small_rtx3060/best.pt \
-  --manifest artifacts/splits/kermany/manifest.csv \
-  --split test \
-  --out artifacts/tier1_convnext_small_rtx3060/eval_test.json
-
-python -m ml.export \
-  --checkpoint artifacts/tier1_convnext_small_rtx3060/best.pt \
-  --out-dir artifacts/active
+python -m ml.train --config ml/configs/cloud_convnext_large.yaml --manifest artifacts/splits/kermany_octdl/manifest.csv
 ```
 
-Once `artifacts/active/model.onnx` and `artifacts/active/manifest.json` exist, restart FastAPI — `/v1/health` automatically reports `"model_loaded": true` with SHA-256 verification and enables live `/v1/analyze` inference!
+RETFound's weights are free, but you have to request access on Hugging Face and put the file's path in the config. Start with
+ConvNeXt Large: it's the only one of the three that can draw the website's heat map. A larger model also answers more slowly on
+the API's CPU, and its file has to fit on the host.
+
+## 4. Compare it with the current model
+
+Choose between models on the validation split (`python -m ml.evaluate --split val`). Only then score the winner on the test
+scans, once:
+
+```bash
+python -m ml.report_card --checkpoint artifacts/<new>/best.pt --previous artifacts/<old>/best.pt \
+  --manifest artifacts/splits/kermany_octdl/manifest.csv --manifest artifacts/splits/octid/manifest.csv \
+  --out apps/web/src/data/results.json --out apps/api/app/data/results.json
+```
+
+This writes every number on the Eye test page and in `GET /v1/benchmarks`.
+
+## 5. Export it and update the website
+
+```bash
+python -m ml.export --checkpoint artifacts/<new>/best.pt --out-dir artifacts/active --tta-hflip --include-cam
+
+python -m ml.scan_wall --checkpoint artifacts/<new>/best.pt --manifest artifacts/splits/kermany_octdl/manifest.csv
+python -m ml.site_scans --bundle artifacts/active --manifest artifacts/splits/kermany_octdl/manifest.csv
+```
+
+The export compares the ONNX copy with the original and stops if their answers differ. Leave out `--include-cam` for the two
+transformers.
+
+To put the model online, attach `model.onnx` and `manifest.json` to a GitHub release and point the API's
+`RETINASCOPE_MODEL_URL` and `RETINASCOPE_MANIFEST_URL` at them.
