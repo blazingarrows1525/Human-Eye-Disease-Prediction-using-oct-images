@@ -1,7 +1,7 @@
 [project]
 name = "retinascope-ai"
-version = "2.0.0"
-description = "Production-grade retinal OCT deep learning pipeline, hardened FastAPI inference API, and interactive 3D platform."
+version = "3.1.0"
+description = "Reads retinal OCT scans: model training, the API that answers, and the website."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -29,6 +29,7 @@ ml = [
     "pandas>=2.2.0",
     "onnx>=1.17.0",
     "onnxruntime>=1.20.0",
+    "pyarrow>=17.0.0",
     "safetensors>=0.4.5",
 ]
 dev = [

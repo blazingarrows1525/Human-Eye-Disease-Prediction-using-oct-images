@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -16,6 +17,34 @@ from ml.data.dataset import OCTDataset, build_transforms
 from ml.data.preprocessing import parse_hw
 from ml.models.factory import RetinaClassifier
 from ml.models.safety import compute_ece
+from ml.train import prefetch
+
+
+def collect_logits(
+    ckpt: dict[str, Any], rows: pd.DataFrame, device: torch.device, *, tta: bool = False
+) -> tuple[np.ndarray, np.ndarray]:
+    """Score every listed scan, prepared the way this checkpoint was trained. Returns the logits and the true labels."""
+    image_hw = parse_hw(ckpt["image_size"])
+    ds = OCTDataset(
+        rows,
+        ckpt["classes"],
+        build_transforms(image_hw, is_train=False),
+        image_size=image_hw,
+        preprocess_mode=str(ckpt.get("preprocess_mode", "legacy_stretch")),
+    )
+    model = RetinaClassifier.from_checkpoint(ckpt).to(device)
+
+    logits_list: list[np.ndarray] = []
+    labels_list: list[np.ndarray] = []
+    with torch.no_grad():
+        for images, labels in prefetch(DataLoader(ds, batch_size=32)):
+            inp = images.to(device)
+            logits = model(inp)
+            if tta:
+                logits = 0.5 * (logits + model(torch.flip(inp, dims=[3])))
+            logits_list.append(logits.float().cpu().numpy())
+            labels_list.append(labels.numpy())
+    return np.concatenate(logits_list, axis=0), np.concatenate(labels_list, axis=0)
 
 
 def evaluate_checkpoint(
@@ -27,13 +56,7 @@ def evaluate_checkpoint(
 ) -> dict[str, object]:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-    cfg = ckpt["config"]
     classes: list[str] = ckpt["classes"]
-    if "input_height" in ckpt and "input_width" in ckpt:
-        image_hw = (int(ckpt["input_height"]), int(ckpt["input_width"]))
-    else:
-        image_hw = parse_hw(ckpt["image_size"])
-    preprocess_mode = str(ckpt.get("preprocess_mode", "legacy_stretch"))
     temperature = float(ckpt.get("temperature", 1.0))
 
     df = pd.read_csv(manifest_path)
@@ -41,37 +64,7 @@ def evaluate_checkpoint(
     if eval_df.empty:
         raise ValueError(f"No rows for split '{split}' in {manifest_path}")
 
-    ds = OCTDataset(
-        eval_df,
-        classes,
-        build_transforms(image_hw, is_train=False),
-        image_size=image_hw,
-        preprocess_mode=preprocess_mode,
-    )
-    loader = DataLoader(ds, batch_size=32, shuffle=False, num_workers=2)
-
-    model = RetinaClassifier(
-        timm_name=str(cfg["model"]["timm_name"]),
-        num_classes=len(classes),
-        pretrained=False,
-    ).to(device)
-    model.load_state_dict(ckpt["state_dict"])
-    model.eval()
-
-    logits_list: list[np.ndarray] = []
-    labels_list: list[np.ndarray] = []
-    with torch.no_grad():
-        for images, labels in loader:
-            inp = images.to(device)
-            logits = model(inp)
-            if tta:
-                logits_flip = model(torch.flip(inp, dims=[3]))
-                logits = 0.5 * (logits + logits_flip)
-            logits_list.append(logits.float().cpu().numpy())
-            labels_list.append(labels.numpy())
-
-    logits = np.concatenate(logits_list, axis=0)
-    labels = np.concatenate(labels_list, axis=0)
+    logits, labels = collect_logits(ckpt, eval_df, device, tta=tta)
     raw_probs = torch.softmax(torch.from_numpy(logits), dim=-1).numpy()
     cal_probs = torch.softmax(torch.from_numpy(logits) / temperature, dim=-1).numpy()
     preds = cal_probs.argmax(axis=1)
@@ -99,8 +92,8 @@ def evaluate_checkpoint(
         "split": split,
         "samples": len(labels),
         "classes": classes,
-        "input_hw": list(image_hw),
-        "preprocess_mode": preprocess_mode,
+        "input_hw": list(parse_hw(ckpt["image_size"])),
+        "preprocess_mode": str(ckpt.get("preprocess_mode", "legacy_stretch")),
         "tta_hflip": tta,
         "temperature": round(temperature, 4),
         "accuracy": round(float((preds == labels).mean()), 5),

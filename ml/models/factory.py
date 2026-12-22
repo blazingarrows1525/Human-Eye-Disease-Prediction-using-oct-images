@@ -1,18 +1,19 @@
-"""Unified model factory supporting Tier 0-3 timm backbones, RETFound, and ensembles.
-
-Replaces the legacy 1000-class ImageNet softmax bottleneck with pooled penultimate
-features (`num_classes=0`) fed into a regularized classification head.
-"""
+"""The classifiers: any timm backbone, or RETFound's weights, with a small head on top. Also ensembles and the loss."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import timm
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from timm.models.vision_transformer import checkpoint_filter_fn
+
+from ml.data.preprocessing import parse_hw
 
 
 class RetinaClassifier(nn.Module):
@@ -27,16 +28,23 @@ class RetinaClassifier(nn.Module):
         drop_path_rate: float = 0.2,
         grad_checkpointing: bool = False,
         retfound_checkpoint: str | None = None,
+        image_hw: tuple[int, int] | None = None,
     ) -> None:
         super().__init__()
+        if retfound_checkpoint == "":
+            raise ValueError("Set retfound_checkpoint to the weights file. Without it, training starts from noise.")
         self.timm_name = timm_name
         self.num_classes = num_classes
 
+        # Transformers are built for one image size and stretch their pretrained position embeddings to fit it.
+        defaults = timm.get_pretrained_cfg(timm_name)
+        fixed = image_hw is not None and defaults is not None and defaults.fixed_input_size
         self.backbone = timm.create_model(
             timm_name,
             pretrained=pretrained,
             num_classes=0,
             drop_path_rate=drop_path_rate,
+            **({"img_size": image_hw} if fixed else {}),
         )
         if grad_checkpointing and hasattr(self.backbone, "set_grad_checkpointing"):
             self.backbone.set_grad_checkpointing(True)
@@ -46,7 +54,7 @@ class RetinaClassifier(nn.Module):
 
         # Infer actual output feature dim in eval mode (handles MobileNetV3's 960->1280 pre_logits head)
         default_input = getattr(self.backbone, "default_cfg", {}).get("input_size", (3, 224, 224))
-        probe_h, probe_w = int(default_input[-2]), int(default_input[-1])
+        probe_h, probe_w = image_hw if fixed else (int(default_input[-2]), int(default_input[-1]))
         self.backbone.eval()
         with torch.no_grad():
             feat_dim = int(self.backbone(torch.zeros(1, 3, probe_h, probe_w)).shape[-1])
@@ -62,8 +70,23 @@ class RetinaClassifier(nn.Module):
         if not ckpt_path.exists():
             raise FileNotFoundError(f"RETFound checkpoint not found: {ckpt_path}")
         checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=True)
-        state_dict = checkpoint.get("model", checkpoint) if isinstance(checkpoint, dict) else checkpoint
-        self.backbone.load_state_dict(state_dict, strict=False)
+        missing, _ = self.backbone.load_state_dict(checkpoint_filter_fn(checkpoint, self.backbone), strict=False)
+        if missing:  # extra keys are fine: the file also holds the decoder RETFound was pretrained with
+            raise ValueError(f"The weights in {ckpt_path.name} do not fit {self.timm_name}: no {missing[0]}")
+
+    @classmethod
+    def from_checkpoint(cls, checkpoint: dict[str, Any]) -> RetinaClassifier:
+        """Rebuild a trained model the way it was saved, ready to read scans."""
+        config = checkpoint["config"]["model"]
+        size = config.get("image_size")
+        model = cls(
+            str(config["timm_name"]),
+            len(checkpoint["classes"]),
+            pretrained=False,
+            image_hw=parse_hw(size) if size else None,
+        )
+        model.load_state_dict(checkpoint["state_dict"])
+        return model.eval()
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
         return self.backbone(x)
@@ -112,20 +135,35 @@ class RetinaEnsemble(nn.Module):
 
 
 class WeightedFocalLoss(nn.Module):
-    """Focal loss with optional class weights and label smoothing for imbalanced OCT classes."""
+    """Focal loss with optional class weights and label smoothing for imbalanced OCT classes.
+
+    With ``normal_index`` set, a target just past the last class marks a disease the model has no class for. Its loss
+    is lowest when the disease classes share the probability evenly and NORMAL gets none: "not normal, unsure which".
+    """
 
     def __init__(
         self,
         gamma: float = 2.0,
         weight: torch.Tensor | None = None,
         label_smoothing: float = 0.05,
+        normal_index: int | None = None,
     ) -> None:
         super().__init__()
         self.gamma = gamma
+        self.normal_index = normal_index
         self.label_smoothing = label_smoothing
         self.register_buffer("weight", weight)
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        if self.normal_index is None:
+            return self._focal(logits, targets).mean()
+        known = targets < logits.shape[-1]
+        log_p = F.log_softmax(logits[~known].float(), dim=-1)
+        log_sick = torch.cat([log_p[:, : self.normal_index], log_p[:, self.normal_index + 1 :]], dim=-1)
+        other = -log_sick.mean(dim=-1) - math.log(logits.shape[-1] - 1)
+        return torch.cat([self._focal(logits[known], targets[known]), other]).mean()
+
+    def _focal(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         ce = F.cross_entropy(
             logits,
             targets,
@@ -134,4 +172,4 @@ class WeightedFocalLoss(nn.Module):
             label_smoothing=self.label_smoothing,
         )
         pt = torch.exp(-ce)
-        return (((1.0 - pt) ** self.gamma) * ce).mean()
+        return ((1.0 - pt) ** self.gamma) * ce

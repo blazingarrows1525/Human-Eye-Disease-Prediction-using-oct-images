@@ -9,6 +9,9 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+# Software paints its backgrounds in one color. Even the darkest rows of a real scan vary more than this.
+FLAT = 1.5
+
 
 def parse_hw(image_size: int | tuple[int, int] | list[int]) -> tuple[int, int]:
     if isinstance(image_size, int):
@@ -18,10 +21,50 @@ def parse_hw(image_size: int | tuple[int, int] | list[int]) -> tuple[int, int]:
     return (int(image_size[0]), int(image_size[1]))
 
 
+def _longest_run(keep: np.ndarray) -> tuple[int, int]:
+    """Start and end of the longest stretch of True."""
+    edges = np.flatnonzero(np.diff(np.concatenate(([False], keep, [False])).astype(np.int8)))
+    starts, ends = edges[::2], edges[1::2]
+    if not len(starts):
+        return 0, 0
+    best = int((ends - starts).argmax())
+    return int(starts[best]), int(ends[best])
+
+
+def find_scan_on_screen(gray: np.ndarray) -> tuple[int, int, int, int]:
+    """Where the scan sits in a screenshot, as (x0, y0, x1, y1). Anything else is returned whole.
+
+    A screenshot has rows of one flat color above and below the scan. White ones are trimmed later, and thin black
+    ones are left alone, because plenty of untouched scans have them.
+    """
+    h, w = gray.shape
+    whole = (0, 0, w, h)
+    flat = gray.std(axis=1) <= FLAT
+    if not flat.any():
+        return whole
+    background = int(np.bincount(gray[flat].mean(axis=1).round().astype(int)).argmax())
+    if background >= 247 or flat.mean() < (0.35 if background < 20 else 0.04):
+        return whole
+    y0, y1 = _longest_run(~flat)
+    block = gray[y0:y1]
+    if y1 - y0 < max(48, 0.15 * h):
+        return whole
+    x0, x1 = _longest_run(~((block.std(axis=0) <= FLAT) & (np.abs(block.mean(axis=0) - background) <= 8)))
+    if x1 - x0 < max(48, 0.25 * w):
+        return whole
+    return x0, y0, x1, y1
+
+
 def crop_retinal_band_with_box(image: Image.Image) -> tuple[Image.Image, tuple[int, int, int, int], tuple[int, int]]:
-    """Trim pure-white borders & dead black vitreous margins, returning (crop, (x0,y0,x1,y1), (w,h))."""
+    """Cut out the retina, returning (crop, (x0,y0,x1,y1), (w,h)) with the box in the pixels of ``image``."""
     rgb = image.convert("RGB")
-    arr = np.asarray(rgb, dtype=np.uint8)
+    left, top, right, bottom = find_scan_on_screen(np.asarray(rgb, dtype=np.float32).mean(axis=2))
+    crop, (x0, y0, x1, y1) = _crop_retinal_band(np.asarray(rgb, dtype=np.uint8)[top:bottom, left:right])
+    return crop, (left + x0, top + y0, left + x1, top + y1), rgb.size
+
+
+def _crop_retinal_band(arr: np.ndarray) -> tuple[Image.Image, tuple[int, int, int, int]]:
+    """Trim pure-white borders and dead black vitreous margins."""
     orig_h, orig_w = arr.shape[:2]
 
     # Track white-border offsets so CAM overlays map accurately back to original coordinates.
@@ -39,7 +82,7 @@ def crop_retinal_band_with_box(image: Image.Image) -> tuple[Image.Image, tuple[i
     gray = arr.mean(axis=2).astype(np.float32)
     h, w = gray.shape
     if h < 48 or w < 48:
-        return Image.fromarray(arr), (wx0, wy0, wx1, wy1), (orig_w, orig_h)
+        return Image.fromarray(arr), (wx0, wy0, wx1, wy1)
 
     row_p92 = np.percentile(gray, 92, axis=1)
     kernel = max(3, min(11, h // 48 | 1))
@@ -80,7 +123,7 @@ def crop_retinal_band_with_box(image: Image.Image) -> tuple[Image.Image, tuple[i
         x1 = min(w, int(x_active[-1]) + 9)
 
     cropped = arr[y0:y1, x0:x1]
-    return Image.fromarray(cropped), (wx0 + x0, wy0 + y0, wx0 + x1, wy0 + y1), (orig_w, orig_h)
+    return Image.fromarray(cropped), (wx0 + x0, wy0 + y0, wx0 + x1, wy0 + y1)
 
 
 def crop_retinal_band(image: Image.Image) -> Image.Image:
