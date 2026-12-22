@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="RETINASCOPE_", env_file=".env", extra="ignore")
 
     app_name: str = "RetinaScope AI Inference API"
-    app_version: str = "2.0.0"
+    app_version: str = "3.1.0"
     environment: str = "development"
     allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000,https://retinascope-ai.vercel.app"
     max_upload_bytes: int = 15 * 1024 * 1024  # 15 MB

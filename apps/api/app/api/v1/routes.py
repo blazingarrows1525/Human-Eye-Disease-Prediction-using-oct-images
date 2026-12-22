@@ -87,11 +87,8 @@ async def get_conditions() -> dict[str, Any]:
 
 @router.get("/benchmarks")
 async def get_benchmarks() -> dict[str, Any]:
-    return {
-        "legacy_audit_baseline": _load_json("audit_baseline.json"),
-        "model_catalog": _load_json("model_catalog.json"),
-        "disclaimer": _disclaimer(),
-    }
+    """How the model did on scans it had never seen: the same numbers as the website's Eye test."""
+    return {"results": _load_json("results.json"), "disclaimer": _disclaimer()}
 
 
 @router.post("/inspect", response_model=ImageInspectResponse)
@@ -138,6 +135,9 @@ async def analyze_oct_image(
         )
 
     result = engine.predict(rgb, include_gradcam=include_gradcam)
+    if not meta["quality"]["likely_grayscale_oct"]:
+        result["ood"]["is_ood"] = True
+        result["ood"]["reasons"].append("not_a_grayscale_scan")
     request.app.state.inference_counter.inc()
     return PredictionResponse(
         request_id=str(uuid.uuid4()),
