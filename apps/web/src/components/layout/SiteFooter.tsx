@@ -4,7 +4,7 @@ import { GLOBAL_DISCLAIMER } from "@/lib/content";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-slate-800/80 bg-[#04070d]">
+    <footer className="border-t border-white/10 bg-[#020408]">
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
         <div className="mb-8 flex items-start gap-3 rounded-lg border border-rose-500/20 bg-rose-500/5 p-4 text-xs leading-relaxed text-rose-200/90">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
@@ -72,8 +72,8 @@ export function SiteFooter() {
         <div className="mt-10 flex flex-col justify-between gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row">
           <p>© {new Date().getFullYear()} RetinaScope AI Research Platform. MIT License.</p>
           <p>
-            Editorial optics photography &amp; reference OCT B-scan plates are illustrative AI-generated
-            simulations for educational demonstration — not patient radiographs.
+            Editorial eye, portrait, clinic &amp; reference OCT visuals are illustrative AI-generated
+            simulations for education — not real patient photographs or clinical radiographs.
           </p>
         </div>
       </div>

@@ -163,7 +163,7 @@ export default function StudioPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#05080f] pt-24 pb-20">
+    <div className="min-h-screen bg-[#020408] pt-28 pb-20">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         {/* Top Disclaimer Strip */}
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-rose-500/25 bg-rose-500/5 px-4 py-3 text-xs text-rose-200">
