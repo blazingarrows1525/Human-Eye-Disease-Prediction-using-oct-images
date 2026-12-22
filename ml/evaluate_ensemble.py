@@ -10,39 +10,9 @@ import numpy as np
 import pandas as pd
 import torch
 from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
-from torch.utils.data import DataLoader
 
-from ml.data.dataset import OCTDataset, build_transforms
-from ml.models.factory import RetinaClassifier
+from ml.evaluate import collect_logits
 from ml.models.safety import TemperatureScaler, compute_ece
-
-
-def collect_logits(
-    ckpt_path: Path,
-    eval_df: pd.DataFrame,
-    device: torch.device,
-) -> tuple[np.ndarray, np.ndarray, list[str]]:
-    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-    classes: list[str] = [c.upper() for c in ckpt["classes"]]
-    image_size = int(ckpt["image_size"])
-    timm_name = str(ckpt["config"]["model"]["timm_name"])
-
-    ds = OCTDataset(eval_df, classes, build_transforms(image_size, is_train=False))
-    loader = DataLoader(ds, batch_size=16, shuffle=False, num_workers=0)
-
-    model = RetinaClassifier(timm_name=timm_name, num_classes=len(classes), pretrained=False).to(device)
-    model.load_state_dict(ckpt["state_dict"])
-    model.eval()
-
-    logits_list: list[np.ndarray] = []
-    labels_list: list[np.ndarray] = []
-    with torch.no_grad():
-        for images, labels in loader:
-            with torch.amp.autocast(device_type=device.type, enabled=device.type == "cuda"):
-                out = model(images.to(device))
-            logits_list.append(out.float().cpu().numpy())
-            labels_list.append(labels.numpy())
-    return np.concatenate(logits_list, axis=0), np.concatenate(labels_list, axis=0), classes
 
 
 def evaluate_ensemble(
@@ -67,9 +37,10 @@ def evaluate_ensemble(
     classes: list[str] = []
 
     for ckpt_path, weight in zip(checkpoints, w, strict=True):
-        v_logits, v_labels, cls_names = collect_logits(ckpt_path, val_df, device)
-        t_logits, t_labels, _ = collect_logits(ckpt_path, test_df, device)
-        classes = cls_names
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        v_logits, v_labels = collect_logits(ckpt, val_df, device)
+        t_logits, t_labels = collect_logits(ckpt, test_df, device)
+        classes = [c.upper() for c in ckpt["classes"]]
         val_labels = v_labels
         test_labels = t_labels
         val_sum = v_logits * weight if val_sum is None else val_sum + v_logits * weight

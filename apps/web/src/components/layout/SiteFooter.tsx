@@ -1,80 +1,44 @@
 import Link from "next/link";
-import { ShieldAlert } from "lucide-react";
-import { GLOBAL_DISCLAIMER } from "@/lib/content";
+import { GLOBAL_DISCLAIMER, PAGES } from "@/lib/content";
+
+const CREDITS = [
+  { what: "Iris", who: "Osmo Lundell", license: "CC BY-SA 4.0, cropped and relit", href: "https://commons.wikimedia.org/wiki/File:Iris_of_human_male.jpg" },
+  { what: "Retina", who: "Mikael Häggström", license: "CC0", href: "https://commons.wikimedia.org/wiki/File:Fundus_photograph_of_normal_left_eye.jpg" },
+  { what: "Shop front", who: "Andy Li", license: "CC0", href: "https://commons.wikimedia.org/wiki/File:Mariage_Fr%C3%A8res,_Covent_Garden,_London_2025-05-12.jpg" },
+  { what: "Central serous scan", who: "Yoanmb", license: "CC BY-SA 4.0, cropped", href: "https://commons.wikimedia.org/wiki/File:Central_serous_chorioretinopathy.jpg" },
+  { what: "OCT scans", who: "Kermany et al.", license: "CC BY 4.0", href: "https://data.mendeley.com/datasets/rscbjbr9sj/3" },
+  { what: "OCT scans", who: "Kulyabin et al., OCTDL", license: "CC BY 4.0", href: "https://data.mendeley.com/datasets/sncdhf53xc/4" },
+  { what: "Eye-chart letters", who: "Optician Sans", license: "SIL OFL", href: "https://github.com/anewtypeofinterference/Optician-Sans" },
+];
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/10 bg-[#020408]">
-      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
-        <div className="mb-8 flex items-start gap-3 rounded-lg border border-rose-500/20 bg-rose-500/5 p-4 text-xs leading-relaxed text-rose-200/90">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-          <p>{GLOBAL_DISCLAIMER}</p>
+    <footer className="bg-limbus text-white">
+      <div className="grid gap-12 px-6 py-16 sm:px-10 lg:grid-cols-[1.3fr_0.7fr_1.2fr] lg:px-14">
+        <div>
+          <p className="text-2xl font-bold tracking-tight">Not a medical device</p>
+          <p className="mt-3 max-w-[56ch] text-white/85">{GLOBAL_DISCLAIMER}</p>
         </div>
-
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <p className="font-[family-name:var(--font-display)] text-base font-semibold text-white">
-              RetinaScope <span className="text-sky-400">AI</span>
-            </p>
-            <p className="mt-2 text-sm text-slate-400">
-              Open-source retinal OCT research platform built with PyTorch, FastAPI, ONNX Runtime,
-              and React Three Fiber.
-            </p>
-          </div>
-
-          <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-slate-500">Platform</p>
-            <ul className="mt-3 space-y-2 text-sm text-slate-300">
-              <li>
-                <Link href="/studio" className="hover:text-sky-300">
-                  Diagnostic Studio
+        <nav aria-label="Footer">
+          <ul className="grid gap-2">
+            {PAGES.map((page) => (
+              <li key={page.href}>
+                <Link href={page.href} className="hover:underline">
+                  {page.label}
                 </Link>
               </li>
-              <li>
-                <Link href="/atlas" className="hover:text-sky-300">
-                  3D Disease Atlas
-                </Link>
+            ))}
+          </ul>
+        </nav>
+        <div>
+          <p className="font-bold">Real pictures, with thanks</p>
+          <ul className="mt-3 grid gap-1.5 text-base text-white/85">
+            {CREDITS.map((credit) => (
+              <li key={credit.href}>
+                {credit.what}: <a href={credit.href} className="link">{credit.who}</a> ({credit.license})
               </li>
-              <li>
-                <Link href="/benchmarks" className="hover:text-sky-300">
-                  Audit &amp; Benchmarks
-                </Link>
-              </li>
-              <li>
-                <Link href="/research" className="hover:text-sky-300">
-                  Architecture &amp; Docs
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-slate-500">ML Stack</p>
-            <ul className="mt-3 space-y-2 text-sm text-slate-400">
-              <li>PyTorch · timm · RETFound</li>
-              <li>Patient-Disjoint Group Splits</li>
-              <li>ONNX Runtime + SHA-256 Registry</li>
-              <li>Grad-CAM++ · Energy OOD Gate</li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-slate-500">Provenance</p>
-            <ul className="mt-3 space-y-2 text-sm text-slate-400">
-              <li>Kermany et al. (Cell, 2018)</li>
-              <li>Kulyabin et al. OCTDL (2024)</li>
-              <li>Gholami et al. OCTID (2020)</li>
-              <li>MIT Licensed · v2.0.0</li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-10 flex flex-col justify-between gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row">
-          <p>© {new Date().getFullYear()} RetinaScope AI Research Platform. MIT License.</p>
-          <p>
-            Editorial eye, portrait, clinic &amp; reference OCT visuals are illustrative AI-generated
-            simulations for education — not real patient photographs or clinical radiographs.
-          </p>
+            ))}
+          </ul>
         </div>
       </div>
     </footer>

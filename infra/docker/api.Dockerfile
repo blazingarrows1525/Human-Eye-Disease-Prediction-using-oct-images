@@ -7,13 +7,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml ./
+COPY apps/api/requirements.txt ./
 RUN python -m pip install --upgrade pip && \
-    python -m pip install \
-      "fastapi>=0.115.0" "uvicorn[standard]>=0.32.0" "pydantic>=2.9.0" \
-      "pydantic-settings>=2.6.0" "python-multipart>=0.0.12" "numpy>=1.26.0,<3.0" \
-      "pillow>=11.0.0" "pyyaml>=6.0.2" "reportlab>=4.2.0" \
-      "prometheus-client>=0.21.0" "onnxruntime>=1.20.0"
+    python -m pip install -r requirements.txt "uvicorn[standard]>=0.32.0"
 
 FROM python:3.11-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
