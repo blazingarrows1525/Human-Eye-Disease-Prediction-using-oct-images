@@ -1,10 +1,11 @@
-fastapi>=0.115.0
-pydantic>=2.9.0
-pydantic-settings>=2.6.0
-python-multipart>=0.0.12
-numpy>=1.26.0,<3.0
-pillow>=11.0.0
-pyyaml>=6.0.2
-reportlab>=4.2.0
-prometheus-client>=0.21.0
-onnxruntime>=1.20.0
+# The host installs the newest allowed version at every deployment, so each package stops before its next major version.
+fastapi>=0.115.0,<1
+pydantic>=2.9.0,<3
+pydantic-settings>=2.6.0,<3
+python-multipart>=0.0.12,<1
+numpy>=1.26.0,<3
+pillow>=13.0.0,<14  # it opens every upload, and older versions have dozens of known security holes
+pyyaml>=6.0.2,<7
+reportlab>=4.2.0,<6
+prometheus-client>=0.21.0,<1
+onnxruntime>=1.20.0,<2

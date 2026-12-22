@@ -14,17 +14,19 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
-# Magic-byte signatures for allowlisted image formats only
+# The first bytes of the only formats we accept, under Pillow's names for them
 MAGIC_SIGNATURES: tuple[tuple[str, bytes], ...] = (
     ("jpeg", b"\xff\xd8\xff"),
     ("png", b"\x89PNG\r\n\x1a\n"),
     ("bmp", b"BM"),
-    ("tiff_le", b"II*\x00"),
-    ("tiff_be", b"MM\x00*"),
+    ("tiff", b"II*\x00"),
+    ("tiff", b"MM\x00*"),
 )
 
 
 def detect_magic_format(data: bytes) -> str | None:
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
     for fmt, sig in MAGIC_SIGNATURES:
         if data.startswith(sig):
             return fmt
@@ -38,35 +40,36 @@ def decode_and_validate_image(
 ) -> tuple[Image.Image, dict[str, Any]]:
     """Validate and decode image purely in memory (zero temp-file writes)."""
     if not raw_bytes:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This file is empty.")
     if len(raw_bytes) > max_bytes:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File exceeds {max_bytes // (1024 * 1024)} MB upload limit.",
+            detail=f"This file is larger than {max_bytes // (1024 * 1024)} MB.",
         )
 
     detected_fmt = detect_magic_format(raw_bytes)
     if detected_fmt is None:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Unsupported or invalid image signature. Allowed: JPEG, PNG, TIFF, BMP.",
+            detail="This file isn't an image the reader can open. Use a JPEG, PNG, WebP, TIFF or BMP.",
         )
 
     Image.MAX_IMAGE_PIXELS = max_pixels
+    only = [detected_fmt]  # or Pillow would offer a broken file to every decoder it has
     try:
-        with Image.open(BytesIO(raw_bytes)) as probe:
+        with Image.open(BytesIO(raw_bytes), formats=only) as probe:
             probe.verify()
-        with Image.open(BytesIO(raw_bytes)) as img:
+        with Image.open(BytesIO(raw_bytes), formats=only) as img:
             width, height = img.size
             if width * height > max_pixels:
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail="Image dimensions exceed safety pixel limit.",
+                    detail="This image has too many pixels. Export it at a smaller size.",
                 )
             if width < 64 or height < 64:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Image resolution is too low for OCT analysis (minimum 64x64).",
+                    detail="This image is too small to read. It needs at least 64 by 64 pixels.",
                 )
             orig_format = (img.format or detected_fmt).upper()
             orig_mode = img.mode
@@ -76,12 +79,12 @@ def decode_and_validate_image(
     except Image.DecompressionBombError as exc:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="Image rejected by decompression-bomb guard.",
+            detail="This image has too many pixels. Export it at a smaller size.",
         ) from exc
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded file could not be decoded as a valid image.",
+            detail="This image is damaged or incomplete, so it couldn't be opened.",
         ) from exc
 
     quality = assess_oct_quality(rgb)
@@ -126,6 +129,8 @@ def assess_oct_quality(rgb: Image.Image) -> dict[str, Any]:
 class SlidingWindowRateLimiter:
     """Thread-safe in-memory sliding-window rate limiter (use Redis in multi-replica prod)."""
 
+    MAX_VISITORS = 10_000  # beyond this, forget anyone who has been quiet for a minute
+
     def __init__(self, limit_per_minute: int) -> None:
         self.limit = max(1, limit_per_minute)
         self._hits: dict[str, deque[float]] = defaultdict(deque)
@@ -135,6 +140,9 @@ class SlidingWindowRateLimiter:
         now = time.monotonic()
         cutoff = now - 60.0
         with self._lock:
+            if len(self._hits) >= self.MAX_VISITORS:
+                for idle in [k for k, hits in self._hits.items() if not hits or hits[-1] < cutoff]:
+                    del self._hits[idle]
             q = self._hits[key]
             while q and q[0] < cutoff:
                 q.popleft()
@@ -145,19 +153,22 @@ class SlidingWindowRateLimiter:
             return True, 0
 
 
+UPLOAD_ROUTES = ("/v1/analyze", "/v1/inspect", "/v1/report")
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     def __init__(self, app, limiter: SlidingWindowRateLimiter) -> None:  # type: ignore[no-untyped-def]
         super().__init__(app)
         self.limiter = limiter
 
     async def dispatch(self, request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
-        if request.url.path.startswith("/v1/analyze") or request.url.path.startswith("/v1/report"):
+        if request.url.path.startswith(UPLOAD_ROUTES):
             client_ip = request.client.host if request.client else "unknown"
             allowed, retry_after = self.limiter.allow(client_ip)
             if not allowed:
                 return JSONResponse(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    content={"detail": "Rate limit exceeded. Please retry shortly."},
+                    content={"detail": f"Too many scans in a minute. Try again in {retry_after} seconds."},
                     headers={"Retry-After": str(retry_after)},
                 )
 
@@ -165,7 +176,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Control"] = "camera=(), microphone=(), geolocation=()"
-        if request.url.path.startswith("/v1/analyze") or request.url.path.startswith("/v1/report"):
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if request.url.path.startswith(UPLOAD_ROUTES):
             response.headers["Cache-Control"] = "no-store"
         return response
