@@ -17,7 +17,11 @@ from urllib.parse import urlparse
 
 import numpy as np
 from app.services.preprocessing import parse_hw, preprocess_oct_pil_with_meta
-from PIL import Image
+from PIL import Image, ImageFilter
+
+DEFAULT_MIN_CONFIDENCE = 0.80  # below this the answer is "not sure"
+MAX_OVERLAY_SIDE = 1600  # keeps the reply far below the 4.5 MB that serverless hosts allow
+HEAT_RGB = (255.0, 170.0, 0.0)  # amber: the scan is grey, so any colour is the model's
 
 
 def _render_cam_overlay_data_url(
@@ -58,10 +62,13 @@ def _render_cam_overlay_data_url(
     cx0, cy0, cx1, cy1 = content_box
     cam_crop = cam_canvas[cy0:cy1, cx0:cx1]
 
-    orig_rgb = np.asarray(original.convert("RGB"), dtype=np.float32)
+    shown = original.convert("RGB")
+    shown.thumbnail((MAX_OVERLAY_SIDE, MAX_OVERLAY_SIDE))
+    orig_rgb = np.asarray(shown, dtype=np.float32)
     orig_h, orig_w = orig_rgb.shape[:2]
     full_cam = np.zeros((orig_h, orig_w), dtype=np.float32)
-    rx0, ry0, rx1, ry1 = roi_box
+    rx0, ry0, rx1, ry1 = (round(v * orig_w / original.width) for v in roi_box)
+    ry1 = min(ry1, orig_h)
     if rx1 > rx0 and ry1 > ry0 and cam_crop.size > 0:
         resized_roi = np.asarray(
             Image.fromarray((np.clip(cam_crop, 0.0, 1.0) * 255.0).astype(np.uint8), mode="L").resize(
@@ -70,23 +77,19 @@ def _render_cam_overlay_data_url(
             dtype=np.float32,
         ) / 255.0
         full_cam[ry0:ry1, rx0:rx1] = resized_roi
+        # The map is only w_dim cells wide. Soften it by half a cell, so it fades out instead of ending in a line.
+        softened = Image.fromarray((full_cam * 255.0).astype(np.uint8), mode="L").filter(
+            ImageFilter.GaussianBlur((rx1 - rx0) / w_dim / 2)
+        )
+        full_cam = np.asarray(softened, dtype=np.float32) / 255.0
 
-    # Restrained clinical colormap: transparent -> cyan (#38bdf8) -> amber (#f59e0b) -> coral (#fb7185)
-    t = np.clip(full_cam, 0.0, 1.0)
-    heat = np.zeros((orig_h, orig_w, 3), dtype=np.float32)
-    low = t < 0.55
-    s1 = np.clip(t / 0.55, 0.0, 1.0)
-    s2 = np.clip((t - 0.55) / 0.45, 0.0, 1.0)
-    heat[..., 0] = np.where(low, 56 + (245 - 56) * s1, 245 + (251 - 245) * s2)
-    heat[..., 1] = np.where(low, 189 + (158 - 189) * s1, 158 + (113 - 158) * s2)
-    heat[..., 2] = np.where(low, 248 + (11 - 248) * s1, 11 + (133 - 11) * s2)
-
-    alpha = (np.clip((t - 0.16) / 0.84, 0.0, 1.0) * 0.58)[..., None]
-    blended = np.clip(orig_rgb * (1.0 - alpha) + heat * alpha, 0.0, 255.0).astype(np.uint8)
+    alpha = (np.clip((full_cam - 0.16) / 0.84, 0.0, 1.0) * 0.6)[..., None]
+    blended = np.clip(orig_rgb * (1.0 - alpha) + np.array(HEAT_RGB) * alpha, 0.0, 255.0).astype(np.uint8)
 
     buf = BytesIO()
-    Image.fromarray(blended, mode="RGB").save(buf, format="PNG", optimize=True)
-    return f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode('ascii')}"
+    Image.fromarray(blended).save(buf, format="JPEG", quality=88)
+    return f"data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode('ascii')}"
+
 
 try:
     import torch
@@ -146,7 +149,7 @@ class InferenceEngine:
         self.std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
         self.temperature = 1.0
         self.thresholds: dict[str, float] = {}
-        self.ood_state: dict[str, Any] = {}
+        self.min_confidence = DEFAULT_MIN_CONFIDENCE
         self._ort_session: Any = None
         self._torch_model: Any = None
         self._urgency_map: dict[str, str] = {}
@@ -221,7 +224,7 @@ class InferenceEngine:
             self.std = np.array(manifest.get("std", [0.229, 0.224, 0.225]), dtype=np.float32)
             self.temperature = float(manifest.get("temperature", 1.0))
             self.thresholds = dict(manifest.get("thresholds", {}))
-            self.ood_state = dict(manifest.get("ood_state", {}))
+            self.min_confidence = float(manifest.get("min_confidence", DEFAULT_MIN_CONFIDENCE))
             self.model_id = str(manifest.get("model_id", "onnx_model"))
             self._ort_session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
             self.runtime = "onnxruntime"
@@ -234,13 +237,7 @@ class InferenceEngine:
             ckpt = torch.load(pt_path, map_location="cpu", weights_only=False)
             cfg = ckpt["config"]
             device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-            model = RetinaClassifier(
-                timm_name=str(cfg["model"]["timm_name"]),
-                num_classes=len(ckpt["classes"]),
-                pretrained=False,
-            )
-            model.load_state_dict(ckpt["state_dict"])
-            model.to(device).eval()
+            model = RetinaClassifier.from_checkpoint(ckpt).to(device)
             self._torch_model = (model, device)
             self.classes = [c.upper() for c in ckpt["classes"]]
             if "input_height" in ckpt and "input_width" in ckpt:
@@ -253,7 +250,6 @@ class InferenceEngine:
             self.tta_hflip = False
             self.temperature = float(ckpt.get("temperature", 1.0))
             self.thresholds = dict(ckpt.get("thresholds", {}))
-            self.ood_state = dict(ckpt.get("ood_state", {}))
             self.model_id = str(cfg.get("experiment_name", "pytorch_model"))
             self.runtime = f"pytorch-{device.type}"
             self.loaded = True
@@ -334,16 +330,9 @@ class InferenceEngine:
                 (self.input_height, self.input_width),
             )
 
-        # OOD checks via free energy and predictive entropy
         energy = float(-self.temperature * (scaled.max() + np.log(np.exp(scaled - scaled.max()).sum())))
         entropy = float(-(np.clip(probs, 1e-12, 1.0) * np.log(np.clip(probs, 1e-12, 1.0))).sum())
-        ood_reasons: list[str] = []
-        e_thr = self.ood_state.get("energy_threshold")
-        h_thr = self.ood_state.get("entropy_threshold")
-        if e_thr is not None and energy > float(e_thr):
-            ood_reasons.append("high_energy_score")
-        if h_thr is not None and entropy > float(h_thr):
-            ood_reasons.append("high_predictive_entropy")
+        ood_reasons = ["low_confidence"] if probs[pred_idx] < self.min_confidence else []
 
         # Recall-first urgent referral alert
         referral_alert = any(

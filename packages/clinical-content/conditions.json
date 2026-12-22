@@ -26,8 +26,12 @@
       "urgency_label": "Routine Follow-Up",
       "accent_hex": "#14b8a6",
       "affected_layers": [],
-      "sample_image": "/images/oct-normal.jpg",
       "summary": "Intact foveal contour with continuous, parallel hyperreflective outer retinal bands and absence of intraretinal fluid, subretinal fluid, or sub-RPE deposits.",
+      "plain": {
+        "what": "The layers run level, the fovea dips smoothly in the middle, and a bright line called the RPE runs unbroken underneath.",
+        "notice": "Nothing. But a scan only covers a small strip of the retina, so a normal one doesn’t rule everything out.",
+        "next": "Keep up regular eye exams. Go sooner if you notice new blur, wavy lines, flashes or floaters."
+      },
       "oct_hallmarks": [
         "Smooth, symmetric central foveal pit depression",
         "Continuous ellipsoid zone (EZ) and interdigitation zone lines",
@@ -61,8 +65,12 @@
       "urgency_label": "Urgent Retina Referral",
       "accent_hex": "#fb7185",
       "affected_layers": ["RPE", "EZ", "ONL", "CHOROID"],
-      "sample_image": "/images/oct-cnv.jpg",
       "summary": "Abnormal choroidal blood vessels breach Bruch's membrane and the RPE, leaking blood or fluid beneath or within the neurosensory retina. Can cause rapid central vision loss if left untreated.",
+      "plain": {
+        "what": "Abnormal blood vessels grow up from beneath the retina and leak. The fluid lifts the layers and, left alone, scars them.",
+        "notice": "Straight lines look wavy, or a blurred or blank spot sits in the middle of your sight. It can get worse within days or weeks.",
+        "next": "See a retina specialist within days. Injections into the eye can stop the leaking, and they work best early."
+      },
       "oct_hallmarks": [
         "Disruption or focal elevation of the hyperreflective RPE / Bruch's membrane complex",
         "Subretinal hyperreflective fibrovascular membrane or material (SHRM)",
@@ -98,8 +106,12 @@
       "urgency_label": "Prompt Specialist Review",
       "accent_hex": "#38bdf8",
       "affected_layers": ["IPL", "INL", "OPL", "ONL"],
-      "sample_image": "/images/oct-dme.jpg",
       "summary": "Retinal vascular leakage linked to diabetic retinopathy causes fluid accumulation and thickening within the central macula, distorting inner and middle retinal architecture.",
+      "plain": {
+        "what": "Diabetes weakens the retina’s small blood vessels until they leak. Fluid collects in the macula and swells it.",
+        "notice": "Blurred or wavy vision in the middle, and colors that look washed out. With only one eye affected, it is easy to miss.",
+        "next": "See an eye doctor soon, and tell whoever manages your diabetes. Injections or laser treatment can bring the swelling down."
+      },
       "oct_hallmarks": [
         "Blunting or loss of the normal foveal pit with increased central subfield thickness",
         "Multiple oval/rounded hyporeflective intraretinal cystoid fluid spaces separated by vertical septa",
@@ -134,8 +146,12 @@
       "urgency_label": "Scheduled Monitoring",
       "accent_hex": "#f59e0b",
       "affected_layers": ["RPE", "EZ"],
-      "sample_image": "/images/oct-drusen.jpg",
       "summary": "Extracellular lipid-protein deposits accumulate between the RPE and Bruch's membrane. Early/intermediate drusen preserve the foveal contour but carry risk of progression to late AMD (geographic atrophy or CNV).",
+      "plain": {
+        "what": "Fatty deposits build up under the retina and push its bright lower line into bumps. A few small ones are common with age. Large or numerous ones are a sign of macular degeneration.",
+        "notice": "Usually nothing. Some people need more light to read.",
+        "next": "Have an eye doctor check and follow it. Not smoking slows it down, and some people are advised to take a vitamin formula called AREDS2."
+      },
       "oct_hallmarks": [
         "Multiple smooth, dome-shaped elevations beneath the intact hyperreflective RPE band",
         "Moderately reflective homogeneous interior beneath the sub-RPE mounds",
@@ -170,8 +186,12 @@
       "urgency_label": "Prompt Retina Referral",
       "accent_hex": "#fb923c",
       "affected_layers": ["ILM", "RNFL", "INL", "ONL", "EZ"],
-      "sample_image": "/images/oct-dme.jpg",
       "summary": "Full-thickness or lamellar defect of the neurosensory retina at the fovea, often driven by abnormal vitreomacular traction.",
+      "plain": {
+        "what": "The gel that fills the eye shrinks with age. Sometimes it pulls a hole open in the middle of the retina.",
+        "notice": "Blur or bent lines at first, then a dark spot exactly where you look.",
+        "next": "See a retina specialist soon. Surgery can close most holes, and it works better early."
+      },
       "oct_hallmarks": [
         "Central full-thickness gap extending from ILM toward the RPE",
         "Elevated cystic edges bordering the foveal defect",
@@ -194,8 +214,12 @@
       "urgency_label": "Specialist Evaluation",
       "accent_hex": "#34d399",
       "affected_layers": ["RPE", "EZ", "ONL", "CHOROID"],
-      "sample_image": "/images/oct-cnv.jpg",
       "summary": "Localized serous detachment of the neurosensory retina from the RPE associated with choroidal hyperpermeability, often causing blurred or minified central vision.",
+      "plain": {
+        "what": "Fluid seeps up from below and collects under the retina, lifting it like a blister.",
+        "notice": "A dim or blurred patch in the middle. Things can look smaller, or bent. It is most common between 35 and 55, and in men.",
+        "next": "It often clears by itself within months, but it needs watching. Tell the doctor about any steroid medicine you take, even creams and sprays."
+      },
       "oct_hallmarks": [
         "Smooth dome-shaped subretinal fluid pocket over an otherwise intact RPE",
         "Thickened choroidal profile (pachychoroid spectrum)",
@@ -218,8 +242,12 @@
       "urgency_label": "Routine to Scheduled",
       "accent_hex": "#2dd4bf",
       "affected_layers": ["ILM", "RNFL", "GCL", "IPL"],
-      "sample_image": "/images/oct-normal.jpg",
       "summary": "Thin fibrocellular sheet proliferating along the inner limiting membrane, inducing tangential retinal wrinkling and metamorphopsia when contractile.",
+      "plain": {
+        "what": "A thin sheet of scar-like tissue grows across the retina and puckers it, like plastic wrap pulled tight.",
+        "notice": "Often nothing. Sometimes blur, or straight lines that look wavy.",
+        "next": "Most cases only need watching. If sight gets worse, a surgeon can peel the membrane away."
+      },
       "oct_hallmarks": [
         "Bright hyperreflective linear band adherent to the inner retinal surface",
         "Loss of foveal contour and inner retinal folding/corrugation",
@@ -242,8 +270,12 @@
       "urgency_label": "Urgent Retina Referral",
       "accent_hex": "#f43f5e",
       "affected_layers": ["RNFL", "IPL", "INL", "OPL", "ONL"],
-      "sample_image": "/images/oct-dme.jpg",
       "summary": "Thrombotic occlusion of central or branch retinal veins leading to capillary non-perfusion, hemorrhage, and acute macular edema.",
+      "plain": {
+        "what": "A vein that drains the retina gets blocked. Blood and fluid back up, and the area it served swells.",
+        "notice": "Sudden blur, or a missing area, in one eye. It usually doesn’t hurt.",
+        "next": "Sudden loss of sight needs care the same day. High blood pressure is a common cause, so expect general health checks too."
+      },
       "oct_hallmarks": [
         "Prominent cystoid macular edema with marked central retinal thickening",
         "Subretinal fluid accumulation and disorganized inner retinal layers",

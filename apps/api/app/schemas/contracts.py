@@ -65,10 +65,11 @@ class PredictionResponse(BaseModel):
 
 
 class ReportRequest(BaseModel):
-    case_label: str = Field(default="OCT Research Case", max_length=80)
+    case_label: str = Field(default="OCT scan", max_length=80)
     predicted_class: str = Field(max_length=24)
     confidence: float = Field(ge=0.0, le=1.0)
-    probabilities: dict[str, float]
+    probabilities: dict[str, float] = Field(max_length=16)
+    unsure: bool = False
     model_id: str = Field(max_length=80)
     is_demo_preview: bool = False
     notes: str | None = Field(default=None, max_length=600)

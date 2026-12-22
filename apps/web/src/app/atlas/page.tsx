@@ -1,159 +1,156 @@
-"use client";
+import type { Metadata } from "next";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { PinnedScan } from "@/components/scan/PinnedScan";
+import { CLASS_NAMES, CONDITIONS, percent, type ClinicalCondition } from "@/lib/content";
+import { ANSWERS, FINDINGS, TESTS } from "@/lib/results";
+import { CONDITION_SCANS } from "@/lib/scans";
 
-import { useState } from "react";
-import { BookOpen, Layers } from "lucide-react";
-import { CONDITIONS, getConditionByCode, type RetinalLayer } from "@/lib/content";
-import { RetinalLayersScene } from "@/components/three/RetinalLayersScene";
+export const metadata: Metadata = {
+  title: "Conditions | RetinaScope AI",
+  description: "What eight eye conditions look like on a real OCT scan, what people notice, and what usually happens next.",
+};
 
-export default function AtlasPage() {
-  const [selectedCode, setSelectedCode] = useState("CNV");
-  const [explode, setExplode] = useState(0.5);
-  const [selectedLayer, setSelectedLayer] = useState<RetinalLayer | null>(null);
-  const condition = getConditionByCode(selectedCode) ?? CONDITIONS[0];
+const NAMES: Record<string, string> = {
+  ...CLASS_NAMES,
+  NORMAL: "A healthy retina",
+  MH: "Macular hole",
+  CSR: "Central serous retinopathy",
+  ERM: "Epiretinal membrane",
+  RVO: "Retinal vein occlusion",
+};
 
+/** Where each unnamed disease appears in the test collections. */
+const UNNAMED: Record<string, string[]> = {
+  MH: ["octdl:VID:MH", "octid:MH"],
+  CSR: ["octid:CSR"],
+  ERM: ["octdl:ERM:ERM"],
+  RVO: ["octdl:RVO:ME", "octdl:RVO:DRIL"],
+};
+
+/** The test collections have no central serous scan we may show, so this one comes from Wikimedia Commons. */
+const CENTRAL_SEROUS = "/scans/central-serous.webp";
+
+const NORMAL = ANSWERS.indexOf("NORMAL");
+const UNSURE = ANSWERS.length;
+
+/** What the model told people about unseen scans of this condition, added up over the test collections. */
+function told(code: string): number[] {
+  const own = ANSWERS.indexOf(code);
+  const rows =
+    own >= 0
+      ? TESTS.map((test) => test.current.answers[own])
+      : UNNAMED[code].map((key) => FINDINGS[key].answers.reduce((total, row) => total.map((n, i) => n + row[i])));
+  return rows.reduce((total, row) => total.map((n, i) => n + row[i]));
+}
+
+function Record({ code }: { code: string }) {
+  const answers = told(code);
+  const scans = answers.reduce((total, n) => total + n, 0);
+  const unsure = answers[UNSURE];
+  const named = ANSWERS.includes(code);
+  const count = scans.toLocaleString("en-US");
+  if (named) {
+    const right = answers[ANSWERS.indexOf(code)];
+    return (
+      <>
+        On {count} unseen scans it was right {percent(right / scans)} of the time and not sure {percent(unsure / scans)} of the time.
+        {code !== "NORMAL" && ` It called ${answers[NORMAL]} of them normal.`}
+      </>
+    );
+  }
+  const misnamed = scans - unsure - answers[NORMAL];
   return (
-    <div className="min-h-screen bg-[#05080f] pt-24 pb-20">
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="mb-10 max-w-3xl">
-          <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-sky-400">
-            <BookOpen className="h-3.5 w-3.5" />
-            Interactive 3D Disease Atlas
-          </p>
-          <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-semibold tracking-tight text-white sm:text-5xl">
-            Eight retinal pathologies mapped to anatomical depth.
-          </h1>
-          <p className="mt-3 text-base text-slate-400">
-            Covering the four primary Kermany OCT2017 classes plus four expansion phenotypes from
-            OCTID and OCTDL.
-          </p>
-        </div>
+    <>
+      It has no name for this. On {count} unseen scans it said “not sure” {unsure} times, gave the name of another disease {misnamed}{" "}
+      times and called {answers[NORMAL]} normal.
+    </>
+  );
+}
 
-        <div className="mb-6 flex flex-wrap gap-2">
-          {CONDITIONS.map((c) => (
-            <button
-              key={c.code}
-              type="button"
-              onClick={() => {
-                setSelectedCode(c.code);
-                setSelectedLayer(null);
-              }}
-              className={`rounded-md border px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-colors ${
-                c.code === selectedCode
-                  ? "border-sky-400 bg-sky-400/15 text-white"
-                  : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-600 hover:text-slate-200"
-              }`}
-            >
-              {c.code}
-              {c.dataset_group !== "primary-4class" && (
-                <span className="ml-1.5 text-[9px] text-teal-400">EXT</span>
-              )}
-            </button>
-          ))}
-        </div>
+export default function ConditionsPage() {
+  const named = CONDITIONS.filter((condition) => ANSWERS.includes(condition.code));
+  const unnamed = CONDITIONS.filter((condition) => !ANSWERS.includes(condition.code));
+  return (
+    <>
+      <PageTitle title="Conditions">
+        Eight things a scan of the macula can show. The scans are real, the diagnoses come from the collections they belong to, and
+        the notes pinned on them are ours.
+      </PageTitle>
+      <nav aria-label="Conditions on this page" className="grid gap-12 bg-pupil px-6 py-12 text-white sm:px-10 lg:px-14">
+        <Jump title="The model can name" conditions={named} />
+        <Jump title="It was never taught" conditions={unnamed} />
+      </nav>
+      {[...named, ...unnamed].map((condition) => (
+        <Condition key={condition.code} condition={condition} />
+      ))}
+    </>
+  );
+}
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
-            <div className="glass-panel relative h-[440px] overflow-hidden rounded-2xl">
-              <RetinalLayersScene
-                explodeFactor={explode}
-                activeCondition={condition.code}
-                affectedLayers={condition.affected_layers}
-                selectedLayerId={selectedLayer?.id ?? null}
-                onSelectLayer={setSelectedLayer}
-              />
-              <div className="absolute right-4 bottom-4 left-4 flex items-center gap-3 rounded-lg border border-slate-700/70 bg-[#05080f]/85 px-4 py-2.5">
-                <Layers className="h-3.5 w-3.5 text-sky-400" />
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={explode}
-                  onChange={(e) => setExplode(Number(e.target.value))}
-                  aria-label="Layer explosion slider"
-                  className="h-1.5 flex-1 accent-sky-400"
-                />
-                <span className="font-mono text-xs tabular-nums text-sky-300">
-                  {Math.round(explode * 100)}%
-                </span>
-              </div>
-            </div>
-
-            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-black">
+function Jump({ title, conditions }: { title: string; conditions: ClinicalCondition[] }) {
+  return (
+    <div>
+      <p className="text-white/75">{title}</p>
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-7 lg:grid-cols-4">
+        {conditions.map(({ code }) => (
+          <li key={code}>
+            <a href={`#${code.toLowerCase()}`} className="group block">
               <img
-                src={condition.sample_image}
-                alt={`${condition.name} illustrative SD-OCT reference plate`}
-                className="aspect-[16/9] w-full object-cover"
+                src={CONDITION_SCANS[code]?.view ?? CENTRAL_SEROUS}
+                alt=""
+                className="aspect-[2.3] w-full object-cover opacity-85 outline-1 outline-white/25 transition group-hover:opacity-100 group-hover:outline-2 group-hover:outline-white"
               />
-            </div>
-          </div>
-
-          <div className="space-y-5 lg:col-span-5">
-            <div className="glass-panel rounded-2xl p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs uppercase tracking-widest text-slate-500">
-                  {condition.datasets.join(" · ")}
-                </span>
-                <span
-                  className="rounded-full px-3 py-1 font-mono text-[11px]"
-                  style={{
-                    color: condition.accent_hex,
-                    backgroundColor: `${condition.accent_hex}1a`,
-                  }}
-                >
-                  {condition.urgency_label}
-                </span>
-              </div>
-              <h2 className="mt-3 font-[family-name:var(--font-display)] text-2xl font-semibold text-white">
-                {condition.name}
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-300">{condition.summary}</p>
-
-              <div className="mt-6">
-                <p className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-                  OCT Imaging Hallmarks
-                </p>
-                <ul className="mt-3 space-y-2 text-sm text-slate-300">
-                  {condition.oct_hallmarks.map((h) => (
-                    <li key={h} className="flex gap-2">
-                      <span style={{ color: condition.accent_hex }}>▸</span>
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            <div className="glass-panel rounded-2xl p-6">
-              <p className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-                Clinical Pathway &amp; Monitoring
-              </p>
-              <ul className="mt-3 space-y-2 text-xs leading-relaxed text-slate-300">
-                {[...condition.guidance.clinical_pathway, ...condition.guidance.monitoring].map(
-                  (line) => (
-                    <li key={line} className="flex gap-2">
-                      <span className="text-sky-400">•</span>
-                      <span>{line}</span>
-                    </li>
-                  ),
-                )}
-              </ul>
-              <div className="mt-5 border-t border-slate-800 pt-4">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
-                  References
-                </p>
-                <ul className="mt-2 space-y-1 text-[11px] text-slate-400">
-                  {condition.references.map((ref) => (
-                    <li key={ref.title}>
-                      {ref.title} — <span className="text-slate-500">{ref.source}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+              <span className="mt-2 block text-lg leading-tight font-bold underline-offset-4 group-hover:underline">{NAMES[code]}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
+  );
+}
+
+function Condition({ condition: { code, name, plain } }: { condition: ClinicalCondition }) {
+  const scan = CONDITION_SCANS[code];
+  const title = NAMES[code];
+  return (
+    <section id={code.toLowerCase()} aria-labelledby={`${code}-title`} className="grid border-t border-white/15 lg:grid-cols-[1.5fr_1fr]">
+      <div className="flex items-center bg-pupil px-6 py-14 text-white sm:px-10 lg:min-h-[80svh]">
+        {scan ? (
+          <PinnedScan scan={scan} />
+        ) : (
+          <img
+            src={CENTRAL_SEROUS}
+            alt="False-color OCT scan of central serous retinopathy: a wide, dark pocket of fluid lies under the lifted retina"
+            loading="lazy"
+            className="w-full"
+          />
+        )}
+      </div>
+      <div className="px-6 py-14 sm:px-10 lg:self-center lg:px-14">
+        <h2 id={`${code}-title`} className="text-4xl leading-[1.05] font-bold tracking-tight">
+          {title}
+        </h2>
+        {name.toLowerCase() !== title.toLowerCase() && code !== "NORMAL" && (
+          <p className="mt-2 text-limbus/75">{code === "DRUSEN" ? "Early or intermediate macular degeneration" : `Doctors call it ${name.toLowerCase()}`}</p>
+        )}
+        <p className="mt-5 text-xl leading-snug">{plain.what}</p>
+        <dl className="mt-7 grid gap-5">
+          <div>
+            <dt className="font-bold">What you’d notice</dt>
+            <dd className="mt-1">{plain.notice}</dd>
+          </div>
+          <div>
+            <dt className="font-bold">What to do</dt>
+            <dd className="mt-1">{plain.next}</dd>
+          </div>
+          <div>
+            <dt className="font-bold">How the model does</dt>
+            <dd className="mt-1">
+              <Record code={code} />
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
   );
 }

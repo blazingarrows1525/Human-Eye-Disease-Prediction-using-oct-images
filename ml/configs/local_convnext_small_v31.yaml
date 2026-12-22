@@ -1,0 +1,41 @@
+# v2.1 weights, retrained on (1) scans varied the way real uploads differ, (2) a second scanner brand, and
+# (3) diseases outside the four classes, which teach "not normal, unsure which".
+#
+#   python -m ml.data.merge_octdl ...   (see its docstring; writes the manifest below)
+#   python -m ml.train --config ml/configs/local_convnext_small_v31.yaml \
+#     --manifest artifacts/splits/kermany_octdl/manifest.csv --resume <starting checkpoint>
+experiment_name: tier1_convnext_small_two_scanners_v31
+seed: 42
+classes: [CNV, DME, DRUSEN, NORMAL]
+model:
+  timm_name: convnext_small.fb_in22k_ft_in1k_384
+  pretrained: true
+  image_size: [256, 512]
+  preprocess_mode: retinal_roi_letterbox
+  drop_rate: 0.3
+  drop_path_rate: 0.2
+  grad_checkpointing: false
+training:
+  epochs: 3
+  batch_size: 8
+  grad_accum_steps: 4
+  num_workers: 0  # batches load in threads; every extra loader process reserves gigabytes on Windows
+  amp: true
+  strong_aug: true
+  upload_variation: true
+  lr: 6.0e-5
+  weight_decay: 2.0e-2
+  warmup_epochs: 1
+  loss: focal
+  focal_gamma: 2.0
+  label_smoothing: 0.04
+  use_class_weights: true
+  class_boost:
+    DRUSEN: 1.35
+    CNV: 1.05
+    DME: 1.05
+    NORMAL: 1.0
+    OTHER: 0.05  # about 6% of the draws, since each row is also weighted by the manifest
+  ema_decay: 0.999
+  early_stop_patience: 3
+output_dir: artifacts/tier1_convnext_small_two_scanners_v31

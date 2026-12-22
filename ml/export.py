@@ -14,6 +14,7 @@ import torch
 from ml.data.dataset import IMAGENET_MEAN, IMAGENET_STD
 from ml.data.preprocessing import parse_hw
 from ml.models.factory import RetinaClassifier
+from ml.models.safety import MIN_CONFIDENCE
 
 
 def sha256_file(path: Path) -> str:
@@ -51,13 +52,7 @@ def export_onnx(
     preprocess_mode = str(ckpt.get("preprocess_mode", "legacy_stretch"))
     timm_name = str(cfg["model"]["timm_name"])
 
-    model = RetinaClassifier(
-        timm_name=timm_name,
-        num_classes=len(classes),
-        pretrained=False,
-    )
-    model.load_state_dict(ckpt["state_dict"])
-    model.eval()
+    model = RetinaClassifier.from_checkpoint(ckpt)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     onnx_path = output_dir / "model.onnx"
@@ -122,7 +117,7 @@ def export_onnx(
         "std": list(IMAGENET_STD),
         "temperature": float(ckpt.get("temperature", 1.0)),
         "thresholds": ckpt.get("thresholds", {}),
-        "ood_state": ckpt.get("ood_state", {}),
+        "min_confidence": MIN_CONFIDENCE,
         "onnx_file": onnx_path.name,
         "onnx_sha256": sha256_file(onnx_path),
         "parity_max_abs_diff": round(max_abs_diff, 7),

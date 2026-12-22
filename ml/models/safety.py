@@ -10,6 +10,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+# Below this the API answers "not sure". Chosen on validation scans, where it holds back the least confident 8%.
+MIN_CONFIDENCE = 0.80
+
 
 class TemperatureScaler(nn.Module):
     """Post-hoc temperature scaling fitted on validation NLL."""
