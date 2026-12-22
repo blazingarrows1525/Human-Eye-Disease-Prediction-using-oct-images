@@ -3,13 +3,27 @@
 RetinaScope AI reads OCT scans of the retina. It looks for wet macular degeneration, diabetic swelling and drusen, says how
 sure it is, shows where it looked, and answers "not sure" when it isn't.
 
-**[Open the website](https://retinascope-ai.vercel.app)**
+**[Open the website](https://retinascope-ai.vercel.app)** · [How it works](#what-happens-to-a-scan) · [Results](#how-well-it-works) ·
+[System](#how-the-system-fits-together) · [Run it](#run-it-on-your-computer) · [Train it](#how-the-model-is-made)
 
 ![The home page: a close-up of an iris with the words "Look closer"](docs/images/home.jpg)
 
 > [!WARNING]
 > This is a research and teaching project, not a medical device. It has never been tested in a clinic, and no regulator has
 > approved it. Never use it in place of an eye exam.
+
+## What happens to a scan
+
+![A screenshot of a scan goes through six steps: open it, find the retina, resize it, read it twice, score four answers, and check whether the answer can be trusted. It ends in "Drusen, 99% sure" or "Not sure".](docs/images/scan-journey.png)
+
+These are the real pictures and scores the code produced for this scan. The four answers are:
+
+| Answer | What it is |
+| :-- | :-- |
+| **Wet AMD** (`CNV`) | Leaking blood vessels under the retina. Needs care quickly. |
+| **Diabetic swelling** (`DME`) | Fluid in the retina, caused by diabetes. |
+| **Drusen** (`DRUSEN`) | Small deposits under the retina, an early sign of macular degeneration. |
+| **Normal** (`NORMAL`) | None of the three. It can still be another disease. |
 
 ## How well it works
 
@@ -26,16 +40,30 @@ It said so for 72 of 87 such scans on the Optovue, but only 44 of 111 on the Zei
 
 The website's Eye test page has every result, including the scans it missed. `GET /v1/benchmarks` returns the same numbers.
 
-## What's in this repository
+## How the system fits together
 
-| Folder | What it is |
+![The browser opens pages from the website and sends scans through a firewall to the API, both on Vercel. GitHub holds the code, runs the checks and stores the model, which comes from training on a PC with a GPU.](docs/images/architecture.png)
+
+- **Merging into `main` publishes** the website and the API.
+- **The model is not in the repository.** The API downloads it from a release when it starts, and refuses it if its SHA-256
+  fingerprint is wrong.
+- **Nothing is stored.** There is no database, and a scan is gone once it is answered.
+
+| Address | What it does |
 | :-- | :-- |
-| `apps/web` | The website: Next.js 15, React 19 and Tailwind 4. The eye on the home page and the vision simulation are hand-written WebGL, with no 3D library. |
-| `apps/api` | The API: FastAPI and ONNX Runtime on a plain CPU. It reads a scan, draws the heat map and writes the PDF report. |
-| `ml` | Training, scoring and export in PyTorch, and the scripts that make the website's scans and numbers. |
-| `packages/clinical-content` | The text about each condition, with its sources. |
-| `infra`, `railway.json` | Docker setup for running the API anywhere else. |
-| `legacy` | The original Keras and Streamlit prototype from 2025. |
+| `POST /v1/analyze` | Reads a scan: scores, "not sure" flag and heat map |
+| `POST /v1/inspect` | Checks a picture without running the model |
+| `POST /v1/report/pdf` | Makes the PDF report |
+| `GET /v1/benchmarks` | Every test result |
+| `GET /v1/clinical/conditions` | The text about each condition |
+| `GET /v1/health` | Whether the API is up, and which model it uses |
+
+## How the model is made
+
+![Scans from three scanner brands are split by patient into 31,320 to learn from, 4,225 to tune on and 5,068 to test on. The model is trained, tuned, tested, exported to ONNX and published.](docs/images/training.png)
+
+[The training guide](docs/CLOUD_TRAINING_GUIDE.md) goes from downloading the scans to updating the website's numbers. It covers
+the current model, which trains on a 6 GB laptop GPU, and three models four to six times larger for a cloud GPU.
 
 ## Run it on your computer
 
@@ -75,16 +103,36 @@ pytest
 cd apps/web && pnpm typecheck && pnpm build
 ```
 
-## Train it, or something bigger
+## Find your way around
 
-[The training guide](docs/CLOUD_TRAINING_GUIDE.md) goes from downloading the scans to updating the website's numbers. It covers
-the current model, which trains on a 6 GB laptop GPU, and three models four to six times larger for a cloud GPU.
+```text
+apps/
+  web/                    the website
+    src/app/              one folder per page
+    src/components/       the 3D eye, scan reader, quiz and charts
+    src/data/             results and scan lists, written by ml/
+  api/                    the API
+    app/core/security.py  upload checks and rate limit
+    app/services/         picture preparation, model, heat map, PDF
+ml/                       the model
+  data/                   download, split by patient, prepare pictures
+  configs/                one file per model that can be trained
+  train.py                train
+  report_card.py          score it on the test scans
+  export.py               turn it into ONNX for the API
+packages/clinical-content/  text about each condition, with sources
+docs/                     training guide, and these diagrams as draw.io files
+infra/                    Docker setup for running the API elsewhere
+legacy/                   the first prototype, from 2025
+```
 
 ## Data and credits
 
 - OCT scans: [Kermany et al.](https://data.mendeley.com/datasets/rscbjbr9sj/3) and
   [OCTDL](https://data.mendeley.com/datasets/sncdhf53xc/4), both CC BY 4.0. [OCTID](https://borealisdata.ca/dataverse/OCTID) is
   used for testing only, and its scans are not republished here.
+- The diagrams show a scan from Kermany et al., cropped, mirrored and colored. To edit a diagram, open its `.drawio` file from
+  `docs/images` in [draw.io](https://app.diagrams.net) and export it as PNG again.
 - Photographs: the website's footer names each photographer and license.
 
 The code is under the [MIT License](LICENSE).
