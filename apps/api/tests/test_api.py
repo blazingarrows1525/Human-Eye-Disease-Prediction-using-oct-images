@@ -120,3 +120,41 @@ def test_real_onnx_inference_and_pdf_export(tmp_path: Path) -> None:
         assert pdf.status_code == 200
         assert pdf.headers["content-type"] == "application/pdf"
         assert pdf.content.startswith(b"%PDF")
+
+
+def test_onnx_cam_overlay_rendering(tmp_path: Path) -> None:
+    model = RetinaClassifier(timm_name="convnext_atto", num_classes=4, pretrained=False)
+    ckpt = tmp_path / "best_cam.pt"
+    torch.save(
+        {
+            "state_dict": model.state_dict(),
+            "config": {"experiment_name": "test_cam_bundle", "model": {"timm_name": "convnext_atto"}},
+            "classes": ["CNV", "DME", "DRUSEN", "NORMAL"],
+            "image_size": [128, 256],
+            "input_height": 128,
+            "input_width": 256,
+            "preprocess_mode": "retinal_roi_letterbox",
+            "temperature": 1.0,
+            "thresholds": {"CNV": 0.35, "DME": 0.35, "DRUSEN": 0.5, "NORMAL": 0.5},
+            "ood_state": {"energy_threshold": 99.0, "entropy_threshold": 99.0},
+            "best_val_macro_f1": 0.0,
+        },
+        ckpt,
+    )
+    manifest = export_onnx(ckpt, tmp_path / "cam_bundle", tta_hflip=True, include_cam=True)
+    assert manifest["cam_enabled"] is True
+
+    app = create_app()
+    with TestClient(app) as client:
+        engine = InferenceEngine(tmp_path / "cam_bundle", app.state.engine.clinical_content_dir)
+        engine.load()
+        assert engine.cam_enabled is True
+        app.state.engine = engine
+
+        pred = client.post(
+            "/v1/analyze?include_gradcam=true",
+            files={"file": ("scan.png", _make_oct_png_bytes((512, 256)), "image/png")},
+        )
+        assert pred.status_code == 200
+        url = pred.json()["gradcam_overlay_data_url"]
+        assert isinstance(url, str) and url.startswith("data:image/png;base64,")

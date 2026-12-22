@@ -76,6 +76,12 @@ class RetinaClassifier(nn.Module):
         features = self.extract_features(x)
         return self.head(features), features
 
+    def forward_with_spatial_fmap(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return (logits, spatial_feature_map) for zero-PyTorch ONNX Class Activation Maps."""
+        fmap = self.backbone.forward_features(x)
+        pooled = self.backbone.forward_head(fmap, pre_logits=True)
+        return self.head(pooled), fmap
+
     def set_backbone_trainable(self, trainable: bool) -> None:
         for param in self.backbone.parameters():
             param.requires_grad = trainable

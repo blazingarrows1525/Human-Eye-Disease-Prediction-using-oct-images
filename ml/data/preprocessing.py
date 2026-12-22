@@ -18,41 +18,35 @@ def parse_hw(image_size: int | tuple[int, int] | list[int]) -> tuple[int, int]:
     return (int(image_size[0]), int(image_size[1]))
 
 
-def _trim_uniform_white_borders(arr: np.ndarray, mean_thr: float = 247.0, std_thr: float = 10.0) -> np.ndarray:
-    gray = arr.mean(axis=2) if arr.ndim == 3 else arr.astype(np.float32)
-    h, w = gray.shape
-    if h < 32 or w < 32:
-        return arr
-
-    row_is_white = (gray.mean(axis=1) >= mean_thr) & (gray.std(axis=1) <= std_thr)
-    col_is_white = (gray.mean(axis=0) >= mean_thr) & (gray.std(axis=0) <= std_thr)
-
-    y_keep = np.flatnonzero(~row_is_white)
-    x_keep = np.flatnonzero(~col_is_white)
-    if len(y_keep) < h * 0.25 or len(x_keep) < w * 0.25:
-        return arr
-    return arr[y_keep[0] : y_keep[-1] + 1, x_keep[0] : x_keep[-1] + 1]
-
-
-def crop_retinal_band(image: Image.Image) -> Image.Image:
-    """Trim pure-white scanner borders and dead black vitreous margins around the retina."""
+def crop_retinal_band_with_box(image: Image.Image) -> tuple[Image.Image, tuple[int, int, int, int], tuple[int, int]]:
+    """Trim pure-white borders & dead black vitreous margins, returning (crop, (x0,y0,x1,y1), (w,h))."""
     rgb = image.convert("RGB")
     arr = np.asarray(rgb, dtype=np.uint8)
-    arr = _trim_uniform_white_borders(arr)
+    orig_h, orig_w = arr.shape[:2]
+
+    # Track white-border offsets so CAM overlays map accurately back to original coordinates.
+    wy0, wy1, wx0, wx1 = 0, orig_h, 0, orig_w
+    gray_full = arr.mean(axis=2)
+    if orig_h >= 32 and orig_w >= 32:
+        row_is_white = (gray_full.mean(axis=1) >= 247.0) & (gray_full.std(axis=1) <= 10.0)
+        col_is_white = (gray_full.mean(axis=0) >= 247.0) & (gray_full.std(axis=0) <= 10.0)
+        y_keep = np.flatnonzero(~row_is_white)
+        x_keep = np.flatnonzero(~col_is_white)
+        if len(y_keep) >= orig_h * 0.25 and len(x_keep) >= orig_w * 0.25:
+            wy0, wy1 = int(y_keep[0]), int(y_keep[-1]) + 1
+            wx0, wx1 = int(x_keep[0]), int(x_keep[-1]) + 1
+    arr = arr[wy0:wy1, wx0:wx1]
     gray = arr.mean(axis=2).astype(np.float32)
     h, w = gray.shape
     if h < 48 or w < 48:
-        return Image.fromarray(arr)
+        return Image.fromarray(arr), (wx0, wy0, wx1, wy1), (orig_w, orig_h)
 
-    # Row p92 catches bright ILM/RPE boundaries even against dark vitreous margins.
     row_p92 = np.percentile(gray, 92, axis=1)
-    # 1D box smoothing removes single-line scan artifacts.
     kernel = max(3, min(11, h // 48 | 1))
     smooth = np.convolve(row_p92, np.ones(kernel, dtype=np.float32) / kernel, mode="same")
     threshold = max(24.0, float(np.median(smooth)) * 0.42)
     active = smooth >= threshold
 
-    # Find longest contiguous active vertical band spanning the retinal slab.
     best_start, best_end = 0, h
     best_len = 0
     cur_start: int | None = None
@@ -73,13 +67,11 @@ def crop_retinal_band(image: Image.Image) -> Image.Image:
 
     y0, y1 = 0, h
     if 0.22 * h <= best_len <= 0.90 * h:
-        # Preserve generous margin above ILM (ERM/cysts/vitreous traction) and below RPE/choroid.
         pad_top = round(best_len * 0.24)
         pad_bot = round(best_len * 0.20)
         y0 = max(0, best_start - pad_top)
         y1 = min(h, best_end + pad_bot)
 
-    # Trim dead pure-black side columns only (never crop retinal width aggressively).
     col_p95 = np.percentile(gray[y0:y1], 95, axis=0)
     x_active = np.flatnonzero(col_p95 >= 14.0)
     x0, x1 = 0, w
@@ -88,22 +80,29 @@ def crop_retinal_band(image: Image.Image) -> Image.Image:
         x1 = min(w, int(x_active[-1]) + 9)
 
     cropped = arr[y0:y1, x0:x1]
-    return Image.fromarray(cropped)
+    return Image.fromarray(cropped), (wx0 + x0, wy0 + y0, wx0 + x1, wy0 + y1), (orig_w, orig_h)
 
 
-def resize_and_letterbox(
+def crop_retinal_band(image: Image.Image) -> Image.Image:
+    """Trim pure-white scanner borders and dead black vitreous margins around the retina."""
+    cropped, _, _ = crop_retinal_band_with_box(image)
+    return cropped
+
+
+def resize_and_letterbox_with_box(
     image: Image.Image,
     target_hw: tuple[int, int],
     *,
     pad_value: int = 0,
     resample: int = Image.Resampling.BICUBIC,
-) -> Image.Image:
-    """Resize preserving aspect ratio and center-pad onto a (H, W) canvas (no squishing!)."""
+) -> tuple[Image.Image, tuple[int, int, int, int]]:
+    """Resize preserving aspect ratio, returning (canvas, (ox, oy, ox+new_w, oy+new_h))."""
     target_h, target_w = target_hw
     rgb = image.convert("RGB")
     src_w, src_h = rgb.size
     if src_w == 0 or src_h == 0:
-        return Image.new("RGB", (target_w, target_h), color=(pad_value, pad_value, pad_value))
+        empty = Image.new("RGB", (target_w, target_h), color=(pad_value, pad_value, pad_value))
+        return empty, (0, 0, target_w, target_h)
 
     scale = min(target_w / src_w, target_h / src_h)
     new_w = max(1, min(target_w, round(src_w * scale)))
@@ -114,7 +113,38 @@ def resize_and_letterbox(
     offset_x = (target_w - new_w) // 2
     offset_y = (target_h - new_h) // 2
     canvas.paste(resized, (offset_x, offset_y))
+    return canvas, (offset_x, offset_y, offset_x + new_w, offset_y + new_h)
+
+
+def resize_and_letterbox(
+    image: Image.Image,
+    target_hw: tuple[int, int],
+    *,
+    pad_value: int = 0,
+    resample: int = Image.Resampling.BICUBIC,
+) -> Image.Image:
+    """Resize preserving aspect ratio and center-pad onto a (H, W) canvas (no squishing!)."""
+    canvas, _ = resize_and_letterbox_with_box(image, target_hw, pad_value=pad_value, resample=resample)
     return canvas
+
+
+def preprocess_oct_pil_with_meta(
+    image: Image.Image,
+    target_hw: int | tuple[int, int] | list[int],
+    mode: str = "retinal_roi_letterbox",
+) -> tuple[Image.Image, tuple[int, int, int, int], tuple[int, int, int, int]]:
+    """Return (prepared_pil, roi_box_in_orig, content_box_in_canvas) for exact CAM alignment."""
+    hw = parse_hw(target_hw)
+    w, h = image.size
+    if mode == "retinal_roi_letterbox":
+        roi, roi_box, _ = crop_retinal_band_with_box(image)
+        canvas, content_box = resize_and_letterbox_with_box(roi, hw, pad_value=0, resample=Image.Resampling.BICUBIC)
+        return canvas, roi_box, content_box
+    if mode == "letterbox":
+        canvas, content_box = resize_and_letterbox_with_box(image, hw, pad_value=0, resample=Image.Resampling.BICUBIC)
+        return canvas, (0, 0, w, h), content_box
+    stretched = image.convert("RGB").resize((hw[1], hw[0]), Image.Resampling.BILINEAR)
+    return stretched, (0, 0, w, h), (0, 0, hw[1], hw[0])
 
 
 def preprocess_oct_pil(
@@ -123,11 +153,5 @@ def preprocess_oct_pil(
     mode: str = "retinal_roi_letterbox",
 ) -> Image.Image:
     """Canonical OCT preprocessing entrypoint shared by train, eval, export, and API."""
-    hw = parse_hw(target_hw)
-    if mode == "retinal_roi_letterbox":
-        roi = crop_retinal_band(image)
-        return resize_and_letterbox(roi, hw, pad_value=0, resample=Image.Resampling.BICUBIC)
-    if mode == "letterbox":
-        return resize_and_letterbox(image, hw, pad_value=0, resample=Image.Resampling.BICUBIC)
-    # Legacy naive direct stretch fallback for v2.0.0 backward compatibility.
-    return image.convert("RGB").resize((hw[1], hw[0]), Image.Resampling.BILINEAR)
+    prepared, _, _ = preprocess_oct_pil_with_meta(image, target_hw, mode=mode)
+    return prepared

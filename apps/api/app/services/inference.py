@@ -16,8 +16,77 @@ from typing import Any
 from urllib.parse import urlparse
 
 import numpy as np
-from app.services.preprocessing import parse_hw, preprocess_oct_pil
+from app.services.preprocessing import parse_hw, preprocess_oct_pil_with_meta
 from PIL import Image
+
+
+def _render_cam_overlay_data_url(
+    original: Image.Image,
+    fmap: np.ndarray,
+    cam_head: dict[str, Any],
+    class_idx: int,
+    roi_box: tuple[int, int, int, int],
+    content_box: tuple[int, int, int, int],
+    canvas_hw: tuple[int, int],
+) -> str:
+    """Compute exact ConvNeXt Class Activation Map in pure NumPy (zero PyTorch!) and align to original."""
+    # fmap: [C, H, W]
+    c_dim, h_dim, w_dim = fmap.shape
+    spatial = fmap.reshape(c_dim, -1).T.astype(np.float32)  # [H*W, C]
+    ln_w = np.asarray(cam_head["ln_weight"], dtype=np.float32)
+    ln_b = np.asarray(cam_head["ln_bias"], dtype=np.float32)
+    ln_eps = float(cam_head.get("ln_eps", 1e-5))
+    cls_w = np.asarray(cam_head["cls_weight"][class_idx], dtype=np.float32)
+
+    mu = spatial.mean(axis=1, keepdims=True)
+    var = spatial.var(axis=1, keepdims=True)
+    normed = (spatial - mu) / np.sqrt(var + ln_eps)
+    normed = normed * ln_w + ln_b
+    cam = (normed @ cls_w).reshape(h_dim, w_dim)
+    cam = np.maximum(cam, 0.0)
+    mx = float(cam.max())
+    cam = cam / mx if mx > 1e-8 else np.zeros_like(cam)
+
+    # Upsample CAM to full (canvas_H, canvas_W), slice content_box, resize onto roi_box of original.
+    canvas_h, canvas_w = canvas_hw
+    cam_canvas = np.asarray(
+        Image.fromarray((cam * 255.0).astype(np.uint8), mode="L").resize(
+            (canvas_w, canvas_h), Image.Resampling.BICUBIC
+        ),
+        dtype=np.float32,
+    ) / 255.0
+    cx0, cy0, cx1, cy1 = content_box
+    cam_crop = cam_canvas[cy0:cy1, cx0:cx1]
+
+    orig_rgb = np.asarray(original.convert("RGB"), dtype=np.float32)
+    orig_h, orig_w = orig_rgb.shape[:2]
+    full_cam = np.zeros((orig_h, orig_w), dtype=np.float32)
+    rx0, ry0, rx1, ry1 = roi_box
+    if rx1 > rx0 and ry1 > ry0 and cam_crop.size > 0:
+        resized_roi = np.asarray(
+            Image.fromarray((np.clip(cam_crop, 0.0, 1.0) * 255.0).astype(np.uint8), mode="L").resize(
+                (rx1 - rx0, ry1 - ry0), Image.Resampling.BICUBIC
+            ),
+            dtype=np.float32,
+        ) / 255.0
+        full_cam[ry0:ry1, rx0:rx1] = resized_roi
+
+    # Restrained clinical colormap: transparent -> cyan (#38bdf8) -> amber (#f59e0b) -> coral (#fb7185)
+    t = np.clip(full_cam, 0.0, 1.0)
+    heat = np.zeros((orig_h, orig_w, 3), dtype=np.float32)
+    low = t < 0.55
+    s1 = np.clip(t / 0.55, 0.0, 1.0)
+    s2 = np.clip((t - 0.55) / 0.45, 0.0, 1.0)
+    heat[..., 0] = np.where(low, 56 + (245 - 56) * s1, 245 + (251 - 245) * s2)
+    heat[..., 1] = np.where(low, 189 + (158 - 189) * s1, 158 + (113 - 158) * s2)
+    heat[..., 2] = np.where(low, 248 + (11 - 248) * s1, 11 + (133 - 11) * s2)
+
+    alpha = (np.clip((t - 0.16) / 0.84, 0.0, 1.0) * 0.58)[..., None]
+    blended = np.clip(orig_rgb * (1.0 - alpha) + heat * alpha, 0.0, 255.0).astype(np.uint8)
+
+    buf = BytesIO()
+    Image.fromarray(blended, mode="RGB").save(buf, format="PNG", optimize=True)
+    return f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode('ascii')}"
 
 try:
     import torch
@@ -71,6 +140,8 @@ class InferenceEngine:
         self.input_width = 224
         self.preprocess_mode = "legacy_stretch"
         self.tta_hflip = False
+        self.cam_enabled = False
+        self.cam_head: dict[str, Any] | None = None
         self.mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
         self.std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
         self.temperature = 1.0
@@ -144,6 +215,8 @@ class InferenceEngine:
             self.image_size = self.input_height
             self.preprocess_mode = str(manifest.get("preprocess_mode", "legacy_stretch"))
             self.tta_hflip = bool(manifest.get("tta_hflip", False))
+            self.cam_enabled = bool(manifest.get("cam_enabled", False)) and isinstance(manifest.get("cam_head"), dict)
+            self.cam_head = manifest.get("cam_head") if self.cam_enabled else None
             self.mean = np.array(manifest.get("mean", [0.485, 0.456, 0.406]), dtype=np.float32)
             self.std = np.array(manifest.get("std", [0.229, 0.224, 0.225]), dtype=np.float32)
             self.temperature = float(manifest.get("temperature", 1.0))
@@ -185,26 +258,41 @@ class InferenceEngine:
             self.runtime = f"pytorch-{device.type}"
             self.loaded = True
 
-    def _preprocess(self, image: Image.Image) -> np.ndarray:
-        prepared = preprocess_oct_pil(image, (self.input_height, self.input_width), mode=self.preprocess_mode)
+    def _preprocess_with_meta(
+        self, image: Image.Image
+    ) -> tuple[np.ndarray, tuple[int, int, int, int], tuple[int, int, int, int]]:
+        prepared, roi_box, content_box = preprocess_oct_pil_with_meta(
+            image, (self.input_height, self.input_width), mode=self.preprocess_mode
+        )
         arr = np.asarray(prepared, dtype=np.float32) / 255.0
         arr = (arr - self.mean) / self.std
-        return np.transpose(arr, (2, 0, 1))[None, ...].astype(np.float32)
+        return np.transpose(arr, (2, 0, 1))[None, ...].astype(np.float32), roi_box, content_box
 
     def predict(self, image: Image.Image, include_gradcam: bool = True) -> dict[str, Any]:
         if not self.loaded:
             raise RuntimeError("MODEL_NOT_LOADED")
 
         t0 = time.perf_counter()
-        x = self._preprocess(image)
+        x, roi_box, content_box = self._preprocess_with_meta(image)
         gradcam_data_url: str | None = None
+        fmap_avg: np.ndarray | None = None
 
         if self._ort_session is not None:
-            logits = self._ort_session.run(["logits"], {"input": x})[0][0]
-            if self.tta_hflip:
-                x_flip = np.ascontiguousarray(x[:, :, :, ::-1])
-                logits_flip = self._ort_session.run(["logits"], {"input": x_flip})[0][0]
-                logits = 0.5 * (logits + logits_flip)
+            if self.cam_enabled and self.cam_head is not None and include_gradcam:
+                logits_raw, fmap_raw = self._ort_session.run(["logits", "fmap"], {"input": x})
+                logits = logits_raw[0]
+                fmap_avg = fmap_raw[0]
+                if self.tta_hflip:
+                    x_flip = np.ascontiguousarray(x[:, :, :, ::-1])
+                    logits_f, fmap_f = self._ort_session.run(["logits", "fmap"], {"input": x_flip})
+                    logits = 0.5 * (logits + logits_f[0])
+                    fmap_avg = 0.5 * (fmap_avg + fmap_f[0][:, :, ::-1])
+            else:
+                logits = self._ort_session.run(["logits"], {"input": x})[0][0]
+                if self.tta_hflip:
+                    x_flip = np.ascontiguousarray(x[:, :, :, ::-1])
+                    logits_flip = self._ort_session.run(["logits"], {"input": x_flip})[0][0]
+                    logits = 0.5 * (logits + logits_flip)
         elif self._torch_model is not None and HAS_TORCH:
             model, device = self._torch_model
             tensor = torch.from_numpy(x).to(device)
@@ -234,6 +322,17 @@ class InferenceEngine:
         pred_idx = int(probs.argmax())
         pred_class = self.classes[pred_idx]
         prob_map = {cls: round(float(p), 5) for cls, p in zip(self.classes, probs, strict=True)}
+
+        if fmap_avg is not None and self.cam_head is not None and include_gradcam:
+            gradcam_data_url = _render_cam_overlay_data_url(
+                image,
+                fmap_avg,
+                self.cam_head,
+                pred_idx,
+                roi_box,
+                content_box,
+                (self.input_height, self.input_width),
+            )
 
         # OOD checks via free energy and predictive entropy
         energy = float(-self.temperature * (scaled.max() + np.log(np.exp(scaled - scaled.max()).sum())))
