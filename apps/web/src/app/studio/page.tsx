@@ -5,9 +5,12 @@ import {
   AlertTriangle,
   Box,
   CheckCircle2,
+  Columns2,
   Download,
   FileText,
+  Grid3x3,
   Image as ImageIcon,
+  Layers,
   ShieldAlert,
   Sliders,
   Upload,
@@ -40,7 +43,7 @@ export default function StudioPage() {
   const [selectedSample, setSelectedSample] = useState("CNV");
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("/images/oct-cnv.jpg");
-  const [viewMode, setViewMode] = useState<"3d" | "2d">("3d");
+  const [viewMode, setViewMode] = useState<"split" | "3d" | "2d">("split");
   const [elevation, setElevation] = useState(1.15);
   const [palette, setPalette] = useState<TopographyPalette>("optical");
   const [wireframe, setWireframe] = useState(false);
@@ -48,6 +51,8 @@ export default function StudioPage() {
   const [brightness, setBrightness] = useState(105);
   const [contrast, setContrast] = useState(110);
   const [invert, setInvert] = useState(false);
+  const [showHeatmap, setShowHeatmap] = useState(true);
+  const [showAmsler, setShowAmsler] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [inspectData, setInspectData] = useState<InspectResponse | null>(null);
@@ -176,7 +181,10 @@ export default function StudioPage() {
             </h1>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+              Sample:
+            </span>
             {PRIMARY_CONDITIONS.map((c) => (
               <button
                 key={c.code}
@@ -188,7 +196,7 @@ export default function StudioPage() {
                     : "border-slate-700 bg-slate-900/60 text-slate-400 hover:border-slate-500 hover:text-slate-200"
                 }`}
               >
-                Sample: {c.code}
+                {c.code}
               </button>
             ))}
           </div>
@@ -199,7 +207,18 @@ export default function StudioPage() {
           <div className="space-y-4 lg:col-span-8">
             <div className="glass-panel overflow-hidden rounded-2xl">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("split")}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono text-xs ${
+                      viewMode === "split"
+                        ? "bg-sky-400/20 text-sky-200"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <Columns2 className="h-3.5 w-3.5" /> Side-by-Side
+                  </button>
                   <button
                     type="button"
                     onClick={() => setViewMode("3d")}
@@ -230,8 +249,54 @@ export default function StudioPage() {
                 </span>
               </div>
 
-              <div className="relative h-[420px] bg-[#060a14] sm:h-[490px]">
-                {viewMode === "3d" ? (
+              <div className="relative h-[430px] bg-[#060a14] sm:h-[490px]">
+                {viewMode === "split" ? (
+                  <div className="grid h-full grid-cols-1 divide-y divide-slate-800 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                    <div className="relative flex h-full items-center justify-center overflow-hidden bg-black p-3">
+                      <img
+                        src={
+                          showHeatmap && isLivePrediction && analyzeResult.data.gradcam_overlay_data_url
+                            ? analyzeResult.data.gradcam_overlay_data_url
+                            : previewUrl
+                        }
+                        alt="Retinal OCT 2D B-scan view"
+                        className="max-h-full max-w-full rounded object-contain"
+                        style={{
+                          filter: `brightness(${brightness}%) contrast(${contrast}%) ${
+                            invert ? "invert(1)" : ""
+                          }`,
+                        }}
+                      />
+                      {showAmsler && (
+                        <div
+                          className="pointer-events-none absolute inset-0 opacity-45"
+                          style={{
+                            backgroundImage:
+                              "linear-gradient(to right, rgba(56,189,248,0.65) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.65) 1px, transparent 1px)",
+                            backgroundSize: "34px 34px",
+                          }}
+                        />
+                      )}
+                      <span className="pointer-events-none absolute top-2.5 left-2.5 rounded bg-[#04070d]/85 px-2 py-0.5 font-mono text-[10px] uppercase text-slate-300">
+                        {showHeatmap && isLivePrediction && analyzeResult.data.gradcam_overlay_data_url
+                          ? "2D + Grad-CAM++"
+                          : "2D B-Scan"}
+                      </span>
+                    </div>
+                    <div className="relative h-full">
+                      <OctTopography3D
+                        imageUrl={previewUrl}
+                        elevation={elevation}
+                        palette={palette}
+                        wireframe={wireframe}
+                        scanEnabled={scanEnabled}
+                      />
+                      <span className="pointer-events-none absolute top-2.5 left-2.5 rounded bg-[#04070d]/85 px-2 py-0.5 font-mono text-[10px] uppercase text-sky-300">
+                        3D Luminance Mesh
+                      </span>
+                    </div>
+                  </div>
+                ) : viewMode === "3d" ? (
                   <OctTopography3D
                     imageUrl={previewUrl}
                     elevation={elevation}
@@ -240,10 +305,10 @@ export default function StudioPage() {
                     scanEnabled={scanEnabled}
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-black p-4">
+                  <div className="relative flex h-full w-full items-center justify-center bg-black p-4">
                     <img
                       src={
-                        isLivePrediction && analyzeResult.data.gradcam_overlay_data_url
+                        showHeatmap && isLivePrediction && analyzeResult.data.gradcam_overlay_data_url
                           ? analyzeResult.data.gradcam_overlay_data_url
                           : previewUrl
                       }
@@ -255,13 +320,23 @@ export default function StudioPage() {
                         }`,
                       }}
                     />
+                    {showAmsler && (
+                      <div
+                        className="pointer-events-none absolute inset-0 opacity-45"
+                        style={{
+                          backgroundImage:
+                            "linear-gradient(to right, rgba(56,189,248,0.65) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.65) 1px, transparent 1px)",
+                          backgroundSize: "38px 38px",
+                        }}
+                      />
+                    )}
                   </div>
                 )}
               </div>
 
               {/* Viewport Controls */}
               <div className="grid gap-4 border-t border-slate-800 bg-[#080d19] p-4 sm:grid-cols-3">
-                {viewMode === "3d" ? (
+                {viewMode === "3d" || viewMode === "split" ? (
                   <>
                     <div>
                       <label className="flex justify-between font-mono text-[11px] uppercase tracking-wider text-slate-400">
@@ -299,11 +374,11 @@ export default function StudioPage() {
                         ))}
                       </div>
                     </div>
-                    <div className="flex items-end gap-2">
+                    <div className="flex flex-wrap items-end gap-2">
                       <button
                         type="button"
                         onClick={() => setWireframe((w) => !w)}
-                        className={`flex-1 rounded border px-3 py-1.5 font-mono text-[11px] uppercase ${
+                        className={`flex-1 rounded border px-2.5 py-1.5 font-mono text-[10px] uppercase ${
                           wireframe
                             ? "border-sky-400 bg-sky-400/15 text-sky-200"
                             : "border-slate-700 text-slate-400"
@@ -314,7 +389,7 @@ export default function StudioPage() {
                       <button
                         type="button"
                         onClick={() => setScanEnabled((s) => !s)}
-                        className={`flex-1 rounded border px-3 py-1.5 font-mono text-[11px] uppercase ${
+                        className={`flex-1 rounded border px-2.5 py-1.5 font-mono text-[10px] uppercase ${
                           scanEnabled
                             ? "border-teal-400 bg-teal-400/15 text-teal-200"
                             : "border-slate-700 text-slate-400"
@@ -322,6 +397,32 @@ export default function StudioPage() {
                       >
                         Laser
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowAmsler((a) => !a)}
+                        aria-label="Toggle measurement grid"
+                        className={`inline-flex items-center justify-center rounded border px-2.5 py-1.5 font-mono text-[10px] uppercase ${
+                          showAmsler
+                            ? "border-sky-400 bg-sky-400/15 text-sky-200"
+                            : "border-slate-700 text-slate-400"
+                        }`}
+                      >
+                        <Grid3x3 className="h-3.5 w-3.5" />
+                      </button>
+                      {isLivePrediction && analyzeResult.data.gradcam_overlay_data_url && (
+                        <button
+                          type="button"
+                          onClick={() => setShowHeatmap((h) => !h)}
+                          aria-label="Toggle Grad-CAM++ heatmap"
+                          className={`inline-flex items-center justify-center rounded border px-2.5 py-1.5 font-mono text-[10px] uppercase ${
+                            showHeatmap
+                              ? "border-amber-400 bg-amber-400/15 text-amber-200"
+                              : "border-slate-700 text-slate-400"
+                          }`}
+                        >
+                          <Layers className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -443,11 +544,22 @@ export default function StudioPage() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Aspect Ratio</span>
+                    <span className="font-mono text-slate-200">
+                      {(inspectData.width / Math.max(1, inspectData.height)).toFixed(2)} : 1
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
                     <span className="text-slate-400">Grayscale OCT Check</span>
                     <span className="font-mono text-slate-200">
                       {inspectData.quality.likely_grayscale_oct ? "PASS" : "WARN"}
                     </span>
                   </div>
+                  {inspectData.width / Math.max(1, inspectData.height) > 2.2 && (
+                    <p className="text-[11px] text-amber-300">
+                      • Wide B-scan aspect ratio ({(inspectData.width / inspectData.height).toFixed(2)}:1). Retinal-band ROI cropping is recommended so subtle drusen mounds are not compressed.
+                    </p>
+                  )}
                   {inspectData.quality.warnings.map((w) => (
                     <p key={w} className="text-[11px] text-amber-300">
                       • {w}
@@ -469,6 +581,18 @@ export default function StudioPage() {
                       {(topConfidence * 100).toFixed(1)}%{" "}
                       {isLivePrediction ? "calibrated confidence" : "(synthetic preview value)"}
                     </p>
+                    {isLivePrediction &&
+                      (analyzeResult.data.predicted_class === "NORMAL" ||
+                        analyzeResult.data.predicted_class === "DRUSEN") &&
+                      (topConfidence < 0.85 ||
+                        (analyzeResult.data.probabilities.DRUSEN ?? 0) >= 0.08) && (
+                        <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-400/35 bg-amber-400/10 p-2.5 text-[11px] leading-relaxed text-amber-100">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                          <span>
+                            Subtle RPE/drusen probability signal detected ({((analyzeResult.data.probabilities.DRUSEN ?? 0) * 100).toFixed(1)}% DRUSEN). Early micro-drusen can resemble normal B-scans — verify manually on high-contrast 2D zoom.
+                          </span>
+                        </div>
+                      )}
                   </div>
 
                   <div className="space-y-2.5">

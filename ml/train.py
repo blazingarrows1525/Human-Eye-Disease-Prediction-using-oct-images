@@ -12,6 +12,7 @@ import copy
 import hashlib
 import json
 import math
+import os
 import random
 import time
 from pathlib import Path
@@ -26,6 +27,7 @@ from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader
 
 from ml.data.dataset import OCTDataset, build_transforms, build_weighted_sampler, compute_class_weights
+from ml.data.preprocessing import parse_hw
 from ml.models.factory import RetinaClassifier, WeightedFocalLoss
 from ml.models.safety import TemperatureScaler, compute_ece, fit_ood_detector, optimize_urgent_thresholds
 
@@ -86,7 +88,12 @@ def sha256_path(path: Path) -> str:
     return h.hexdigest()
 
 
-def train(cfg: dict[str, Any], manifest_path: Path, max_epochs_override: int | None = None) -> dict[str, Any]:
+def train(
+    cfg: dict[str, Any],
+    manifest_path: Path,
+    max_epochs_override: int | None = None,
+    resume_from: Path | None = None,
+) -> dict[str, Any]:
     seed_everything(int(cfg.get("seed", 42)))
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     classes: list[str] = [c.upper() for c in cfg["classes"]]
@@ -99,50 +106,83 @@ def train(cfg: dict[str, Any], manifest_path: Path, max_epochs_override: int | N
     if train_df.empty or val_df.empty:
         raise ValueError("Manifest must contain non-empty 'train' and 'val' splits.")
 
-    image_size = int(model_cfg["image_size"])
-    train_ds = OCTDataset(train_df, classes, build_transforms(image_size, is_train=True))
-    val_ds = OCTDataset(val_df, classes, build_transforms(image_size, is_train=False))
+    image_hw = parse_hw(model_cfg["image_size"])
+    preprocess_mode = str(model_cfg.get("preprocess_mode", "retinal_roi_letterbox"))
+    strong_aug = bool(train_cfg.get("strong_aug", True))
+    class_boost_raw = train_cfg.get("class_boost", {})
+    class_boost = (
+        {str(k).upper(): float(v) for k, v in class_boost_raw.items()}
+        if isinstance(class_boost_raw, dict)
+        else {}
+    )
+
+    train_ds = OCTDataset(
+        train_df,
+        classes,
+        build_transforms(image_hw, is_train=True, strong_aug=strong_aug),
+        image_size=image_hw,
+        preprocess_mode=preprocess_mode,
+    )
+    val_ds = OCTDataset(
+        val_df,
+        classes,
+        build_transforms(image_hw, is_train=False),
+        image_size=image_hw,
+        preprocess_mode=preprocess_mode,
+    )
 
     batch_size = int(train_cfg["batch_size"])
     num_workers = int(train_cfg.get("num_workers", 2))
     sampler = (
-        build_weighted_sampler(train_ds.labels, len(classes))
+        build_weighted_sampler(train_ds.labels, len(classes), class_names=classes, boost_map=class_boost)
         if train_cfg.get("use_class_weights", True)
         else None
     )
+    use_pin_memory = bool(train_cfg.get("pin_memory", device.type == "cuda" and os.name != "nt"))
     train_loader = DataLoader(
         train_ds,
         batch_size=batch_size,
         shuffle=(sampler is None),
         sampler=sampler,
         num_workers=num_workers,
-        pin_memory=(device.type == "cuda"),
+        pin_memory=use_pin_memory,
     )
     val_loader = DataLoader(
         val_ds,
         batch_size=batch_size,
         shuffle=False,
         num_workers=num_workers,
-        pin_memory=(device.type == "cuda"),
+        pin_memory=use_pin_memory,
     )
 
     model = RetinaClassifier(
         timm_name=str(model_cfg["timm_name"]),
         num_classes=len(classes),
-        pretrained=bool(model_cfg.get("pretrained", True)),
+        pretrained=bool(model_cfg.get("pretrained", True)) and resume_from is None,
         drop_rate=float(model_cfg.get("drop_rate", 0.25)),
         drop_path_rate=float(model_cfg.get("drop_path_rate", 0.2)),
         grad_checkpointing=bool(model_cfg.get("grad_checkpointing", False)),
         retfound_checkpoint=model_cfg.get("retfound_checkpoint") or None,
     ).to(device)
+    prior_best_f1 = -1.0
+    if resume_from is not None:
+        ckpt = torch.load(resume_from, map_location="cpu", weights_only=False)
+        model.load_state_dict(ckpt["state_dict"])
+        prior_best_f1 = float(ckpt.get("best_val_macro_f1", -1.0))
+        print(f"Resumed weights from {resume_from} (prior_best_val_macro_f1={prior_best_f1:.5f})", flush=True)
     ema_model = copy.deepcopy(model).to(device)
     ema_decay = float(train_cfg.get("ema_decay", 0.999))
 
-    class_weights = (
-        compute_class_weights(train_ds.labels, len(classes)).to(device)
-        if train_cfg.get("use_class_weights", True)
-        else None
-    )
+    # Use gentle explicit class weights (without double-counting if weighted sampler is already active).
+    if train_cfg.get("use_class_weights", True) and sampler is None:
+        class_weights: torch.Tensor | None = compute_class_weights(
+            train_ds.labels, len(classes), class_names=classes, boost_map=class_boost
+        ).to(device)
+    elif class_boost:
+        boost_vec = [float(class_boost.get(c, 1.0)) for c in classes]
+        class_weights = torch.tensor(boost_vec, dtype=torch.float32, device=device)
+    else:
+        class_weights = None
     loss_type = str(train_cfg.get("loss", "focal")).lower()
     if loss_type == "focal":
         criterion: nn.Module = WeightedFocalLoss(
@@ -173,7 +213,7 @@ def train(cfg: dict[str, Any], manifest_path: Path, max_epochs_override: int | N
 
     out_dir = Path(cfg["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
-    best_f1 = -1.0
+    best_f1 = prior_best_f1
     best_epoch = 0
     patience = int(train_cfg.get("early_stop_patience", 5))
     bad_epochs = 0
@@ -181,7 +221,7 @@ def train(cfg: dict[str, Any], manifest_path: Path, max_epochs_override: int | N
 
     for epoch in range(1, epochs + 1):
         t0 = time.perf_counter()
-        model.set_backbone_trainable(epoch > freeze_epochs)
+        model.set_backbone_trainable(resume_from is not None or epoch > freeze_epochs)
         model.train()
         running_loss = 0.0
         optimizer.zero_grad(set_to_none=True)
@@ -236,7 +276,10 @@ def train(cfg: dict[str, Any], manifest_path: Path, max_epochs_override: int | N
                     "state_dict": ema_model.state_dict(),
                     "config": cfg,
                     "classes": classes,
-                    "image_size": image_size,
+                    "image_size": image_hw[0] if image_hw[0] == image_hw[1] else list(image_hw),
+                    "input_height": image_hw[0],
+                    "input_width": image_hw[1],
+                    "preprocess_mode": preprocess_mode,
                     "temperature": temp,
                     "thresholds": thresholds,
                     "ece_after_scaling": compute_ece(cal_probs, val_labels),
@@ -278,10 +321,11 @@ def main() -> None:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=None)
+    parser.add_argument("--resume", type=Path, default=None)
     args = parser.parse_args()
 
     cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
-    train(cfg, args.manifest, max_epochs_override=args.epochs)
+    train(cfg, args.manifest, max_epochs_override=args.epochs, resume_from=args.resume)
 
 
 if __name__ == "__main__":

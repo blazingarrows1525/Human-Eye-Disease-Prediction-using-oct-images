@@ -122,3 +122,30 @@ def test_onnx_export_and_parity(tmp_path: Path) -> None:
     manifest = export_onnx(ckpt_path, tmp_path / "onnx")
     assert (tmp_path / "onnx" / "model.onnx").exists()
     assert float(manifest["parity_max_abs_diff"]) < 1e-3
+
+
+def test_retinal_roi_preprocessing_parity_and_no_squish() -> None:
+    import importlib.util
+
+    from ml.data.preprocessing import preprocess_oct_pil as ml_prep
+
+    api_prep_path = Path("apps/api/app/services/preprocessing.py")
+    spec = importlib.util.spec_from_file_location("api_preprocessing", api_prep_path)
+    assert spec and spec.loader
+    api_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(api_mod)
+
+    # Wide 1536x496 synthetic scan with thick pure-black vitreous margins and white border
+    arr = np.zeros((496, 1536, 3), dtype=np.uint8)
+    arr[0:10, :, :] = 255  # white scanner header
+    arr[190:320, 80:1450, :] = 128  # retinal slab
+    arr[285:305, 620:720, :] = 220  # drusen dome
+    img = Image.fromarray(arr)
+
+    out_ml = np.asarray(ml_prep(img, (256, 512), mode="retinal_roi_letterbox"))
+    out_api = np.asarray(api_mod.preprocess_oct_pil(img, (256, 512), mode="retinal_roi_letterbox"))
+    assert out_ml.shape == (256, 512, 3)
+    assert np.array_equal(out_ml, out_api)
+    # Bright retinal band must occupy significantly more height than raw uncropped ratio
+    active_rows = np.flatnonzero(out_ml.mean(axis=(1, 2)) > 40)
+    assert len(active_rows) > 45

@@ -70,11 +70,11 @@ export default function BenchmarksPage() {
               <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="py-3 pr-4">Model</th>
-                  <th className="py-3 pr-4">Params</th>
+                  <th className="py-3 pr-4">Test n</th>
                   <th className="py-3 pr-4">Val F1</th>
                   <th className="py-3 pr-4">Test Acc</th>
                   <th className="py-3 pr-4">AUROC</th>
-                  <th className="py-3 pr-4">DRUSEN F1</th>
+                  <th className="py-3 pr-4">DRUSEN F1 / Recall</th>
                   <th className="py-3 pr-4">Cal. ECE</th>
                   <th className="py-3">Diseased → Normal</th>
                 </tr>
@@ -86,14 +86,19 @@ export default function BenchmarksPage() {
                       <span className="font-semibold text-white">{r.label}</span>
                       <span className="block font-mono text-[10px] text-slate-400">{r.family}</span>
                     </td>
-                    <td className="py-3 pr-4 tabular-nums">{r.params_m}M</td>
+                    <td className="py-3 pr-4 tabular-nums">{r.test_samples.toLocaleString()}</td>
                     <td className="py-3 pr-4 tabular-nums">{r.val_macro_f1 !== null ? r.val_macro_f1.toFixed(4) : "—"}</td>
-                    <td className="py-3 pr-4 tabular-nums text-teal-300">{(r.test_accuracy * 100).toFixed(1)}%</td>
+                    <td className="py-3 pr-4 tabular-nums text-teal-300">{(r.test_accuracy * 100).toFixed(2)}%</td>
                     <td className="py-3 pr-4 tabular-nums text-sky-300">{r.auroc_macro_ovr.toFixed(5)}</td>
-                    <td className="py-3 pr-4 tabular-nums">{r.drusen_f1.toFixed(4)}</td>
+                    <td className="py-3 pr-4 tabular-nums">
+                      {r.drusen_f1.toFixed(4)}
+                      {r.drusen_recall !== null && (
+                        <span className="ml-1.5 text-amber-300">({(r.drusen_recall * 100).toFixed(1)}%)</span>
+                      )}
+                    </td>
                     <td className="py-3 pr-4 tabular-nums">{r.ece_calibrated.toFixed(4)}</td>
                     <td className="py-3 tabular-nums">
-                      {r.diseased_cleared_as_normal} / {r.total_diseased}
+                      {r.diseased_cleared_as_normal} / {r.total_diseased.toLocaleString()}
                     </td>
                   </tr>
                 ))}

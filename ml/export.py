@@ -12,6 +12,7 @@ import onnxruntime as ort
 import torch
 
 from ml.data.dataset import IMAGENET_MEAN, IMAGENET_STD
+from ml.data.preprocessing import parse_hw
 from ml.models.factory import RetinaClassifier
 
 
@@ -28,11 +29,16 @@ def export_onnx(
     output_dir: Path,
     opset: int = 18,
     atol: float = 1e-3,
+    tta_hflip: bool = False,
 ) -> dict[str, object]:
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     cfg = ckpt["config"]
     classes: list[str] = ckpt["classes"]
-    image_size = int(ckpt["image_size"])
+    if "input_height" in ckpt and "input_width" in ckpt:
+        input_h, input_w = int(ckpt["input_height"]), int(ckpt["input_width"])
+    else:
+        input_h, input_w = parse_hw(ckpt["image_size"])
+    preprocess_mode = str(ckpt.get("preprocess_mode", "legacy_stretch"))
     timm_name = str(cfg["model"]["timm_name"])
 
     model = RetinaClassifier(
@@ -45,7 +51,7 @@ def export_onnx(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     onnx_path = output_dir / "model.onnx"
-    dummy = torch.randn(1, 3, image_size, image_size, dtype=torch.float32)
+    dummy = torch.randn(1, 3, input_h, input_w, dtype=torch.float32)
 
     torch.onnx.export(
         model,
@@ -71,7 +77,11 @@ def export_onnx(
         "model_id": cfg.get("experiment_name", timm_name),
         "timm_name": timm_name,
         "classes": classes,
-        "image_size": image_size,
+        "image_size": input_h,
+        "input_height": input_h,
+        "input_width": input_w,
+        "preprocess_mode": preprocess_mode,
+        "tta_hflip": bool(tta_hflip),
         "mean": list(IMAGENET_MEAN),
         "std": list(IMAGENET_STD),
         "temperature": float(ckpt.get("temperature", 1.0)),
@@ -92,9 +102,10 @@ def main() -> None:
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--opset", type=int, default=18)
+    parser.add_argument("--tta-hflip", action="store_true")
     args = parser.parse_args()
 
-    manifest = export_onnx(args.checkpoint, args.out_dir, opset=args.opset)
+    manifest = export_onnx(args.checkpoint, args.out_dir, opset=args.opset, tta_hflip=args.tta_hflip)
     print(json.dumps(manifest, indent=2))
 
 

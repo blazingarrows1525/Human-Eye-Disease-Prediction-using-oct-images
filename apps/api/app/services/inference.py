@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import numpy as np
+from app.services.preprocessing import parse_hw, preprocess_oct_pil
 from PIL import Image
 
 try:
@@ -66,6 +67,10 @@ class InferenceEngine:
         self.model_id: str | None = None
         self.classes: list[str] = ["CNV", "DME", "DRUSEN", "NORMAL"]
         self.image_size = 224
+        self.input_height = 224
+        self.input_width = 224
+        self.preprocess_mode = "legacy_stretch"
+        self.tta_hflip = False
         self.mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
         self.std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
         self.temperature = 1.0
@@ -131,7 +136,14 @@ class InferenceEngine:
             if expected_sha and sha256_file(onnx_path) != expected_sha:
                 raise RuntimeError("ONNX model SHA-256 verification failed; refusing to load untrusted weights.")
             self.classes = [c.upper() for c in manifest["classes"]]
-            self.image_size = int(manifest["image_size"])
+            if "input_height" in manifest and "input_width" in manifest:
+                self.input_height = int(manifest["input_height"])
+                self.input_width = int(manifest["input_width"])
+            else:
+                self.input_height, self.input_width = parse_hw(manifest["image_size"])
+            self.image_size = self.input_height
+            self.preprocess_mode = str(manifest.get("preprocess_mode", "legacy_stretch"))
+            self.tta_hflip = bool(manifest.get("tta_hflip", False))
             self.mean = np.array(manifest.get("mean", [0.485, 0.456, 0.406]), dtype=np.float32)
             self.std = np.array(manifest.get("std", [0.229, 0.224, 0.225]), dtype=np.float32)
             self.temperature = float(manifest.get("temperature", 1.0))
@@ -158,7 +170,14 @@ class InferenceEngine:
             model.to(device).eval()
             self._torch_model = (model, device)
             self.classes = [c.upper() for c in ckpt["classes"]]
-            self.image_size = int(ckpt["image_size"])
+            if "input_height" in ckpt and "input_width" in ckpt:
+                self.input_height = int(ckpt["input_height"])
+                self.input_width = int(ckpt["input_width"])
+            else:
+                self.input_height, self.input_width = parse_hw(ckpt["image_size"])
+            self.image_size = self.input_height
+            self.preprocess_mode = str(ckpt.get("preprocess_mode", "legacy_stretch"))
+            self.tta_hflip = False
             self.temperature = float(ckpt.get("temperature", 1.0))
             self.thresholds = dict(ckpt.get("thresholds", {}))
             self.ood_state = dict(ckpt.get("ood_state", {}))
@@ -167,8 +186,8 @@ class InferenceEngine:
             self.loaded = True
 
     def _preprocess(self, image: Image.Image) -> np.ndarray:
-        resized = image.convert("RGB").resize((self.image_size, self.image_size), Image.Resampling.BILINEAR)
-        arr = np.asarray(resized, dtype=np.float32) / 255.0
+        prepared = preprocess_oct_pil(image, (self.input_height, self.input_width), mode=self.preprocess_mode)
+        arr = np.asarray(prepared, dtype=np.float32) / 255.0
         arr = (arr - self.mean) / self.std
         return np.transpose(arr, (2, 0, 1))[None, ...].astype(np.float32)
 
@@ -182,11 +201,18 @@ class InferenceEngine:
 
         if self._ort_session is not None:
             logits = self._ort_session.run(["logits"], {"input": x})[0][0]
+            if self.tta_hflip:
+                x_flip = np.ascontiguousarray(x[:, :, :, ::-1])
+                logits_flip = self._ort_session.run(["logits"], {"input": x_flip})[0][0]
+                logits = 0.5 * (logits + logits_flip)
         elif self._torch_model is not None and HAS_TORCH:
             model, device = self._torch_model
             tensor = torch.from_numpy(x).to(device)
             with torch.no_grad():
-                logits = model(tensor).float().cpu().numpy()[0]
+                t_logits = model(tensor)
+                if self.tta_hflip:
+                    t_logits = 0.5 * (t_logits + model(torch.flip(tensor, dims=[3])))
+                logits = t_logits.float().cpu().numpy()[0]
             if include_gradcam:
                 from ml.models.explainability import generate_gradcam_heatmap, render_overlay_image
 

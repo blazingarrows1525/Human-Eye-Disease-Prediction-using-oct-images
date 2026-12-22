@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { RETINAL_LAYERS, type RetinalLayer } from "@/lib/content";
 import { canUseWebGL, WebGLBoundary } from "./WebGLBoundary";
@@ -24,7 +24,7 @@ function buildFovealSlabGeometry(
   hasDrusen: boolean,
   hasHole: boolean,
 ): THREE.BufferGeometry {
-  const geo = new THREE.BoxGeometry(width, thickness, depth, 64, 1, 28);
+  const geo = new THREE.BoxGeometry(width, thickness, depth, 44, 1, 18);
   const pos = geo.attributes.position as THREE.BufferAttribute;
 
   for (let i = 0; i < pos.count; i++) {
@@ -280,7 +280,12 @@ export function RetinalLayersScene(props: Props) {
           camera={{ position: [0.4, 1.7, 7.6], fov: 38 }}
           gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         >
-          <ambientLight intensity={0.55} />
+          <Environment resolution={128} frames={1}>
+            <Lightformer form="rect" intensity={2.2} position={[3, 4, 4]} scale={[5, 3, 1]} color="#f8fafc" />
+            <Lightformer form="circle" intensity={1.8} position={[-4, 1, 2]} scale={3} color="#38bdf8" />
+            <Lightformer form="rect" intensity={1.2} position={[0, -3, 2]} scale={[6, 2, 1]} color="#fbbf24" />
+          </Environment>
+          <ambientLight intensity={0.48} />
           <directionalLight position={[5, 8, 6]} intensity={2.0} color="#f8fafc" />
           <directionalLight position={[-5, 2, -4]} intensity={1.1} color="#38bdf8" />
           <pointLight position={[0, -2, 3]} intensity={1.4} color="#f59e0b" distance={9} />
