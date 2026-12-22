@@ -47,7 +47,10 @@ async function post(path: string, body: BodyInit, signal?: AbortSignal, headers?
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", body, signal, headers });
   } catch {
-    throw new ReaderError("The reader can’t be reached. Check your connection and try again.");
+    // The host's firewall allows 60 scans in ten minutes per network, and browsers can't read its refusal.
+    throw new ReaderError(
+      "The reader can’t be reached. Check your connection and try again. If many scans were just read from your network, wait ten minutes.",
+    );
   }
   if (response.ok) return response;
   const reply = await response.json().catch(() => null);
