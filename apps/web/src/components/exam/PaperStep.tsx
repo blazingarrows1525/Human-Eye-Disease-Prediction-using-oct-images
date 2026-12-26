@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { fromPaper, PAPER, type Paper } from "@/lib/sight/focus";
+import { other, type Eye } from "./tests";
 
 /** What to hold up, from the shortest to the longest. */
 const LENGTHS = [
@@ -35,18 +36,23 @@ export function usePaper() {
 export type PaperRuler = ReturnType<typeof usePaper>;
 
 /** Rounded for people who would rather use a tape measure. */
-export const inCentimeters = (distance: number) => Math.round((distance - 12) / 10);
+const inCentimeters = (distance: number) => Math.round((distance - 12) / 10);
+
+/** Shown all the time, because a look with the wrong eye or from the wrong place spoils the result without a trace. */
+export const reminder = (eye: Eye, distance: number) => `${eye === "right" ? "Right" : "Left"} eye only, ${inCentimeters(distance)} centimeters away.`;
 
 interface PaperStepProps {
   ruler: PaperRuler;
   /** Which of the ruler's distances. */
   place: number;
   first: boolean;
+  /** The eye that looks. */
+  eye: Eye;
   onReady: () => void;
 }
 
 /** Where to sit next, measured with a sheet of paper. */
-export function PaperStep({ ruler, place, first, onReady }: PaperStepProps) {
+export function PaperStep({ ruler, place, first, eye, onReady }: PaperStepProps) {
   const { title, how } = LENGTHS[place];
   return (
     <div className="grid w-full max-w-5xl items-center gap-x-16 gap-y-8 text-limbus beside:grid-cols-2">
@@ -58,7 +64,7 @@ export function PaperStep({ ruler, place, first, onReady }: PaperStepProps) {
         <div className="mt-5 grid max-w-[46ch] gap-3 text-lg">
           <p>
             {how}, from the screen to the bridge of your nose. That is <strong>{inCentimeters(ruler.distances[place])} centimeters</strong>, if you have a
-            tape measure. Then put the paper down and stay there.
+            tape measure. Then put the paper down, <strong>cover your {other(eye)} eye</strong> and stay there.
           </p>
           <p>If things are blurry from there, that’s fine. Guess, and don’t move closer.</p>
         </div>
