@@ -1,10 +1,10 @@
 # RetinaScope AI
 
 RetinaScope AI reads OCT scans of the retina. It looks for wet macular degeneration, diabetic swelling and drusen, says how
-sure it is, shows where it looked, and answers "not sure" when it isn't.
+sure it is, shows where it looked, and answers "not sure" when it isn't. Its website can also test your own eyesight.
 
 **[Open the website](https://retinascope-ai.vercel.app)** · [How it works](#what-happens-to-a-scan) · [Results](#how-well-it-works) ·
-[System](#how-the-system-fits-together) · [Run it](#run-it-on-your-computer) · [Train it](#how-the-model-is-made)
+[Eye test](#test-your-own-eyes) · [System](#how-the-system-fits-together) · [Run it](#run-it-on-your-computer) · [Train it](#how-the-model-is-made)
 
 ![The home page: a close-up of an iris with the words "Look closer"](docs/images/home.jpg)
 
@@ -38,7 +38,34 @@ The model read 5,068 scans it had never seen, none of them from a person it had 
 It knows four answers: wet AMD, diabetic swelling, drusen and normal. For any other disease, the best it can say is "not sure".
 It said so for 72 of 87 such scans on the Optovue, but only 44 of 111 on the Zeiss. Most of the rest got a wrong name.
 
-The website's Eye test page has every result, including the scans it missed. `GET /v1/benchmarks` returns the same numbers.
+The website's Results page has every result, including the scans it missed. `GET /v1/benchmarks` returns the same numbers.
+
+## Test your own eyes
+
+[![The eye test page: an out-of-focus eye chart, sharp only where a red trial lens passes over it](docs/images/eye-test.jpg)](https://retinascope-ai.vercel.app/eye-test)
+
+The [eye test](https://retinascope-ai.vercel.app/eye-test) takes about ten minutes, and nothing leaves the browser. First it
+measures the screen with a bank card, then how far away you sit with your
+[blind spot](https://pmc.ncbi.nlm.nih.gov/articles/PMC6976612/). Then come four tests:
+
+| Test | What you do | What it measures |
+| :-- | :-- | :-- |
+| **Sharpness** | Find the gap in shrinking rings, 30 per eye | Each eye on the eye-chart scale, such as 20/20 or 6/6 |
+| **Contrast** | Find the gap in fading rings, 24 in all | The faintest gray you can tell apart |
+| **Color** | Find a tinted ring among gray dots, 12 for each kind of cone | Weak red, green or blue vision |
+| **Center of sight** | Say whether the lines of a grid bend or vanish, and draw over the spots | Signs of wet AMD or swelling |
+
+After every answer, the first three tests work out which ring would tell them most and show that one next.
+
+**How far to trust it.** On simulated people whose true sight is known, 95 in 100 sharpness results land within one and a half
+chart lines. Real people are harder to measure. A different web test, compared with eye doctors' own results on
+[120 patients](https://doi.org/10.1038/s41433-021-01760-2), agreed to within about two lines, so expect that at best. This one
+has not been compared with a clinic. It can't look inside the eye, and a
+[grid misses about one in three cases](https://pubmed.ncbi.nlm.nih.gov/36795396/) of wet AMD, so it doesn't replace an eye exam.
+
+The website's Conditions page has the retina itself, as a 3D block you can turn, pull apart and switch from healthy to each disease:
+
+[![The seven layers of the retina pulled apart and named, with yellow drusen pushing the pigment layer into bumps](docs/images/retina.jpg)](https://retinascope-ai.vercel.app/atlas)
 
 ## How the system fits together
 
@@ -47,7 +74,7 @@ The website's Eye test page has every result, including the scans it missed. `GE
 - **Merging into `main` publishes** the website and the API.
 - **The model is not in the repository.** The API downloads it from a release when it starts, and refuses it if its SHA-256
   fingerprint is wrong.
-- **Nothing is stored.** There is no database, and a scan is gone once it is answered.
+- **Nothing is stored.** There is no database, and a scan is gone once it is answered. The eye test never leaves the browser.
 
 | Address | What it does |
 | :-- | :-- |
@@ -100,7 +127,7 @@ The reply holds the four scores, a "not sure" flag (`ood.is_ood`) and a heat map
 pip install -e ".[ml,dev]"
 ruff check ml apps/api
 pytest
-cd apps/web && pnpm typecheck && pnpm build
+cd apps/web && pnpm typecheck && pnpm test && pnpm build
 ```
 
 ## Find your way around
@@ -109,7 +136,8 @@ cd apps/web && pnpm typecheck && pnpm build
 apps/
   web/                    the website
     src/app/              one folder per page
-    src/components/       the 3D eye, scan reader, quiz and charts
+    src/components/       the 3D eye and retina, scan reader, eye test and charts
+    src/lib/sight/        how the eye test measures, with its tests
     src/data/             results and scan lists, written by ml/
   api/                    the API
     app/core/security.py  upload checks and rate limit
