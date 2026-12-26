@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LensChart } from "../exam/LensChart";
+import { minutes, SHORT } from "../exam/tests";
 
 const ROWS = [
   { text: "HOW", wide: 0.2, tall: 0.115 },
@@ -20,8 +21,8 @@ export function EyeTest() {
           How sharp are your own eyes?
         </h2>
         <p className="text-xl leading-snug">
-          Measure how sharply you see, how faint a shape you can make out, your color vision and the center of your sight. It takes
-          about ten minutes and a bank card.
+          Find out whether you need glasses, and look for early signs of trouble. Twelve tests, from sharpness to side vision. The
+          short check takes {minutes(SHORT)} minutes and a bank card.
         </p>
         <Link href="/eye-test" className="button pointer-events-auto bg-white text-limbus hover:bg-tear">
           Take the eye test
