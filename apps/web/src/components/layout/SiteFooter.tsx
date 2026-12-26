@@ -13,13 +13,13 @@ const CREDITS = [
 
 export function SiteFooter() {
   return (
-    <footer className="bg-limbus text-white">
-      <div className="grid gap-12 px-6 py-16 sm:px-10 lg:grid-cols-[1.3fr_0.7fr_1.2fr] lg:px-14">
+    <footer className="bg-limbus text-white print:bg-white print:text-black">
+      <div className="grid gap-12 px-6 py-16 sm:px-10 lg:grid-cols-[1.3fr_0.7fr_1.2fr] lg:px-14 print:py-6">
         <div>
           <p className="text-2xl font-bold tracking-tight">Not a medical device</p>
-          <p className="mt-3 max-w-[56ch] text-white/85">{GLOBAL_DISCLAIMER}</p>
+          <p className="mt-3 max-w-[56ch] text-white/85 print:text-black">{GLOBAL_DISCLAIMER}</p>
         </div>
-        <nav aria-label="Footer">
+        <nav aria-label="Footer" className="print:hidden">
           <ul className="grid gap-2">
             {PAGES.map((page) => (
               <li key={page.href}>
@@ -30,7 +30,7 @@ export function SiteFooter() {
             ))}
           </ul>
         </nav>
-        <div>
+        <div className="print:hidden">
           <p className="font-bold">Real pictures, with thanks</p>
           <ul className="mt-3 grid gap-1.5 text-base text-white/85">
             {CREDITS.map((credit) => (

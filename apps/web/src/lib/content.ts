@@ -45,8 +45,9 @@ export const percent = (share: number, digits = 0) => `${(100 * share).toFixed(d
 
 export const PAGES = [
   { href: "/studio", label: "Read a scan" },
+  { href: "/eye-test", label: "Eye test" },
   { href: "/atlas", label: "Conditions" },
-  { href: "/benchmarks", label: "Eye test" },
+  { href: "/benchmarks", label: "Results" },
   { href: "/research", label: "How it works" },
 ];
 

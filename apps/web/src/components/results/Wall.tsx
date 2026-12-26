@@ -80,7 +80,7 @@ export function Wall() {
         onKeyDown={step}
         onBlur={() => setSpot(null)}
         onScroll={() => setSpot(null)}
-        className="overflow-x-auto -outline-offset-3"
+        className="overflow-x-auto overflow-y-hidden -outline-offset-3"
       >
         <img
           ref={picture}
@@ -91,7 +91,7 @@ export function Wall() {
           onPointerMove={point}
           onPointerDown={point}
           onPointerLeave={(event) => event.pointerType === "mouse" && setSpot(null)}
-          className="h-auto w-full min-w-[80rem] cursor-crosshair"
+          className="wall-rise h-auto w-full min-w-[80rem] cursor-crosshair"
         />
       </div>
       {spot && (

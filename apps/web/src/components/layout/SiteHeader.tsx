@@ -14,13 +14,13 @@ export function SiteHeader() {
         <Link href="/" className="text-xl font-bold tracking-tight">
           RetinaScope AI
         </Link>
-        <nav aria-label="Main" className="-mx-1 flex w-[calc(100%+0.5rem)] flex-wrap justify-between sm:-mx-3 sm:w-auto">
+        <nav aria-label="Main" className="-mx-1 flex w-[calc(100%+0.5rem)] flex-wrap justify-between sm:-mx-3 sm:w-auto print:hidden">
           {PAGES.map((page) => (
             <Link
               key={page.href}
               href={page.href}
               aria-current={pathname === page.href ? "page" : undefined}
-              className="px-1 py-1.5 text-[0.9rem] decoration-2 underline-offset-8 hover:underline aria-[current=page]:font-bold aria-[current=page]:underline sm:px-3 sm:text-base"
+              className="px-[0.8vw] py-1.5 text-[length:min(0.9rem,3.5vw)] decoration-2 underline-offset-8 hover:underline aria-[current=page]:font-bold aria-[current=page]:underline sm:px-3 sm:text-base"
             >
               {page.label}
             </Link>

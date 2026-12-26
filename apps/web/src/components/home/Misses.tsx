@@ -78,7 +78,7 @@ export function Misses() {
           scans on the Heidelberg scanner, {percent(cautious[1].healthyUnsure / cautious[1].healthy)} on the Optovue and{" "}
           {percent(cautious[2].healthyUnsure / cautious[2].healthy)} on the Zeiss.{" "}
           <Link href="/benchmarks" className="link">
-            See the full eye test
+            See all the results
           </Link>
         </p>
       </div>
