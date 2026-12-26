@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { judgeLines, ROUNDS, SPOKES, type LinesAnswer } from "@/lib/sight/lines";
+import type { Focus, Power } from "@/lib/sight/focus";
+import { judgeLines, ROUNDS, SPOKES, type Fan, type LinesAnswer } from "@/lib/sight/lines";
 import { degreesToMm, type Setup } from "@/lib/sight/screen";
+import { HiddenLines } from "./HiddenLines";
 import { dialSize } from "./RingTest";
 import { useViewport } from "./useViewport";
 
@@ -10,8 +12,35 @@ const STEP = 180 / SPOKES;
 /** As thick as the strokes of a letter somebody with typical sight can just read twice over, in degrees. */
 const STROKE = 2.5 / 60;
 
+interface LinesTestProps {
+  setup: Setup;
+  /** What the rings have told about this eye so far. */
+  known: Focus;
+  lens?: number;
+  distanceNow: () => number | null;
+  onDone: (answer: LinesAnswer, power?: Power) => void;
+}
+
+/** First whether one direction looks darker than the others, then how many diopters lie between the two. */
+export function LinesTest({ setup, known, lens = 0, distanceNow, onDone }: LinesTestProps) {
+  const [direction, setDirection] = useState<number | null>(null);
+  if (direction === null) return <FanTest setup={setup} onDone={(fan) => (fan.direction === null ? onDone(fan) : setDirection(fan.direction))} />;
+  return (
+    <HiddenLines
+      setup={setup}
+      known={known}
+      lens={lens}
+      direction={direction}
+      distanceNow={distanceNow}
+      onDone={({ cylinder, middle }) =>
+        onDone({ astigmatism: true, direction, cylinder }, { glasses: middle.value, low: middle.low, high: middle.high })
+      }
+    />
+  );
+}
+
 /** A fan of equal lines, turned a little each time. */
-export function LinesTest({ setup, onDone }: { setup: Setup; onDone: (answer: LinesAnswer) => void }) {
+function FanTest({ setup, onDone }: { setup: Setup; onDone: (answer: Fan) => void }) {
   const viewport = useViewport();
   const size = dialSize(viewport);
   const [picks, setPicks] = useState<(number | null)[]>([]);

@@ -7,7 +7,7 @@ interface BriefProps {
   children: ReactNode;
   /** For dark backgrounds. */
   dark?: boolean;
-  /** What to do instead of the plain start button. */
+  /** What to do instead of the plain start button, if anything. */
   actions?: ReactNode;
   onStart: () => void;
 }
@@ -21,7 +21,7 @@ export function Brief({ title, picture, children, dark, actions, onStart }: Brie
         <h2 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">{title}</h2>
         <div className="mt-5 grid max-w-[46ch] gap-3 text-lg">{children}</div>
         <div className="mt-7 flex flex-wrap gap-3">
-          {actions ?? (
+          {actions || (
             <button
               type="button"
               autoFocus
@@ -39,9 +39,9 @@ export function Brief({ title, picture, children, dark, actions, onStart }: Brie
 }
 
 /** Both eyes as a mirror shows them, with a paddle over the one to cover. */
-export function EyesPicture({ covered }: { covered?: Eye }) {
+export function EyesPicture({ covered, glasses }: { covered?: Eye; glasses?: boolean }) {
   return (
-    <div aria-hidden="true" className="mb-[14%] grid w-full max-w-md grid-cols-2 gap-5">
+    <div aria-hidden="true" className="relative mb-[24%] grid w-full max-w-md grid-cols-2 gap-5 beside:mb-[14%]">
       {(["left", "right"] as const).map((eye) => (
         <div key={eye} className="relative aspect-square">
           <img src="/eye/iris-1024.webp" alt="" className={`h-full w-full rounded-full ${eye === "right" ? "-scale-x-100" : ""}`} />
@@ -53,6 +53,13 @@ export function EyesPicture({ covered }: { covered?: Eye }) {
           )}
         </div>
       ))}
+      {glasses && (
+        <svg viewBox="0 0 440 210" className="absolute inset-0 h-full w-full overflow-visible" fill="none" stroke="#a8201a" strokeWidth="12">
+          <circle cx="105" cy="105" r="118" fill="#fff" fillOpacity="0.12" />
+          <circle cx="335" cy="105" r="118" fill="#fff" fillOpacity="0.12" />
+          <path d="M196 60q24 -22 48 0M-12 90l-26 -14M452 90l26 -14" strokeLinecap="round" />
+        </svg>
+      )}
     </div>
   );
 }
