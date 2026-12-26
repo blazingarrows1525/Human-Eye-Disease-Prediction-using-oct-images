@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { drawCircle, drawRing, makePlate } from "./draw.ts";
+import { BARS, drawBars, drawCircle, drawRing, makePlate } from "./draw.ts";
 import { toLight } from "./light.ts";
 import { dice } from "./simulate.ts";
 
@@ -105,4 +105,22 @@ test("a bent circle is no brighter than a round one", () => {
     return sum / (pixels.length / 4);
   };
   assert.ok(Math.abs(light(3) / light(0) - 1) < 0.004, `${light(3)} against ${light(0)}`);
+});
+
+test("lines have exactly the light of the gray around them, so blur makes them vanish", () => {
+  for (const angle of [0, 30, 90, 135]) {
+    const { pixels, size } = drawBars({ width: 2.3, angle, roll: dice(61) });
+    let sum = 0;
+    for (let i = 0; i < size * size; i++) sum += toLight(pixels[4 * i]);
+    const mean = sum / (size * size);
+    assert.ok(Math.abs(mean / toLight(BARS.gray) - 1) < 0.01, `${angle} degrees: ${mean}`);
+  }
+});
+
+test("lines run the way they are asked to", () => {
+  const { pixels, size } = drawBars({ width: 3, angle: 0, roll: () => 0.5 });
+  const at = (x: number, y: number) => pixels[4 * ((size / 2 - y) * size + size / 2 + x)];
+  assert.ok(at(0, 0) > 240 && at(8, 0) > 240, "bright in the middle, all along");
+  assert.ok(at(0, 4) < 40 && at(0, -5) < 40, "dark on both sides");
+  assert.equal(at(0, 12), BARS.gray, "gray outside");
 });
