@@ -9,7 +9,7 @@ import { inSentence, percent } from "@/lib/content";
 import { ANSWERS, findingName, MISSED, tally, TESTS, UPLOAD_TESTS } from "@/lib/results";
 
 export const metadata: Metadata = {
-  title: "Eye test | RetinaScope AI",
+  title: "Results | RetinaScope AI",
   description: "How the model did on 5,000 scans it had never seen, from three brands of scanner, including every disease it missed.",
 };
 
@@ -18,7 +18,7 @@ const NORMAL = ANSWERS.indexOf("NORMAL");
 const whole = (n: number) => n.toLocaleString("en-US");
 const unsureOf = (row: number[]) => `${row[ANSWERS.length]} of ${row.reduce((sum, n) => sum + n, 0)} such scans`;
 
-export default function EyeTestPage() {
+export default function ResultsPage() {
   const total = TESTS.reduce((sum, test) => sum + test.current.scans, 0);
   const people = TESTS.reduce((sum, test) => sum + (test.patients ?? 0), 0);
   const [, optovue, zeiss] = TESTS.map((test) => test.current.answers[ANSWERS.length]);
@@ -27,7 +27,7 @@ export default function EyeTestPage() {
 
   return (
     <>
-      <PageTitle title="Eye test">
+      <PageTitle title="Results">
         The model read {whole(total)} scans it had never seen, from three brands of scanner. Here is everything it said, mistakes
         included. Point at any scan to look closer.
       </PageTitle>

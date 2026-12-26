@@ -1,4 +1,4 @@
-import { buildProgram, loadTexture } from "../webgl";
+import { buildProgram, findUniforms, loadTexture, runStage } from "../webgl";
 import { FRAGMENT } from "./shader";
 import { viewAt, type View } from "./timeline";
 
@@ -6,7 +6,6 @@ const UNIFORMS = [
   "uRes", "uLight", "uCentre", "uGaze", "uTime", "uFocus", "uEyeOn", "uZoom", "uPupil", "uRetinaOn", "uElevation",
   "uDistance", "uLookY", "uAmbient", "uSpot", "uSweep", "uSweepOn", "uRise", "uFloor", "uIris", "uFundus", "uSlice",
 ] as const;
-const MAX_PIXELS = 2_400_000;
 
 interface Options {
   canvas: HTMLCanvasElement;
@@ -26,16 +25,11 @@ export function startScene({ canvas, progress, onFrame, onFail }: Options): () =
   }
   const gl = context;
   const program = built;
-  const at = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
+  const at = findUniforms(gl, program, UNIFORMS);
 
   let stopped = false;
-  let frame = 0;
-  let onScreen = true;
   let textures: WebGLTexture[] = [];
   let shown = progress();
-  let last = performance.now();
-  let scale = Math.min(window.devicePixelRatio || 1, 1.75);
-  let slowFrames = 0;
   let opened = 0;
 
   // The visitor's cursor is the lamp. Until it moves (or on a touch screen) the lamp wanders by itself.
@@ -78,33 +72,7 @@ export function startScene({ canvas, progress, onFrame, onFail }: Options): () =
     eye.gazeY += ((Math.max(-0.1, Math.min(0.1, -dy * 0.12)) + eye.dartY) * steady - eye.gazeY) * look;
   }
 
-  function resize(): number {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-    const fit = Math.min(scale, Math.sqrt(MAX_PIXELS / Math.max(1, width * height)));
-    const w = Math.max(2, Math.round(width * fit));
-    const h = Math.max(2, Math.round(height * fit));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-      gl.viewport(0, 0, w, h);
-    }
-    return width / Math.max(1, height);
-  }
-
-  function draw(now: number) {
-    frame = requestAnimationFrame(draw);
-    const gap = now - last;
-    last = now;
-    const dt = Math.min(gap / 1000, 0.1);
-    // Trade sharpness for smoothness on slow graphics chips.
-    slowFrames = gap > 26 && gap < 200 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-    if (slowFrames > 24 && scale > 0.7) {
-      scale *= 0.8;
-      slowFrames = 0;
-    }
-
-    const aspect = resize();
+  function draw(now: number, dt: number, aspect: number) {
     shown += (progress() - shown) * (1 - Math.exp(-dt * 7));
     opened += dt;
     const view = viewAt(shown, aspect);
@@ -142,50 +110,25 @@ export function startScene({ canvas, progress, onFrame, onFail }: Options): () =
     onFrame(view, aspect, [lamp.x, lamp.y], shown);
   }
 
-  function run() {
-    cancelAnimationFrame(frame);
-    if (stopped || !textures.length || !onScreen || document.hidden) return;
-    last = performance.now();
-    frame = requestAnimationFrame(draw);
-  }
-
-  const watcher = new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting;
-    run();
-  });
-  watcher.observe(canvas);
-  document.addEventListener("visibilitychange", run);
-  window.addEventListener("pointermove", onPointer, { passive: true });
-  window.addEventListener("pointerdown", onPointer, { passive: true });
-  const onLost = (event: Event) => {
-    event.preventDefault();
-    onFail();
-  };
-  canvas.addEventListener("webglcontextlost", onLost);
-
-  gl.bindVertexArray(gl.createVertexArray());
-  Promise.all([loadTexture(gl, "/eye/iris-1024.webp"), loadTexture(gl, "/eye/fundus.webp"), loadTexture(gl, "/eye/slice.webp")])
-    .then(async (loaded) => {
+  async function load() {
+    textures = await Promise.all([loadTexture(gl, "/eye/iris-1024.webp"), loadTexture(gl, "/eye/fundus.webp"), loadTexture(gl, "/eye/slice.webp")]);
+    if (canvas.clientHeight * window.devicePixelRatio < 700) return;
+    loadTexture(gl, "/eye/iris-2048.webp").then((sharp) => {
       if (stopped) return;
-      textures = loaded;
-      run();
-      if (canvas.clientHeight * scale < 700) return;
-      const sharp = await loadTexture(gl, "/eye/iris-2048.webp");
       gl.deleteTexture(textures[0]);
       textures[0] = sharp;
-    })
-    .catch(() => {
-      if (!stopped && !textures.length) onFail();
-    });
+    }, () => {});
+  }
+
+  window.addEventListener("pointermove", onPointer, { passive: true });
+  window.addEventListener("pointerdown", onPointer, { passive: true });
+  const stop = runStage({ canvas, gl, load, draw, onFail });
 
   return () => {
     stopped = true;
-    cancelAnimationFrame(frame);
-    watcher.disconnect();
-    document.removeEventListener("visibilitychange", run);
+    stop();
     window.removeEventListener("pointermove", onPointer);
     window.removeEventListener("pointerdown", onPointer);
-    canvas.removeEventListener("webglcontextlost", onLost);
     textures.forEach((texture) => gl.deleteTexture(texture));
     gl.deleteProgram(program);
   };
