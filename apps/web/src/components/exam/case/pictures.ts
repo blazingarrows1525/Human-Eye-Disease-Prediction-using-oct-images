@@ -2,6 +2,7 @@ import { drawCircle, makePlate } from "@/lib/sight/draw";
 import { spotsFor } from "@/lib/sight/field";
 import { dice } from "@/lib/sight/simulate";
 import type { TestName } from "../tests";
+import { TINTS } from "../TintTest";
 
 /** What each test looks like, small enough to fit in a lens. */
 
@@ -62,6 +63,57 @@ const PICTURES: Record<TestName, (pen: Pen, iris: HTMLImageElement) => void> = {
     pen.moveTo(440, 250);
     pen.quadraticCurveTo(468, 226, 474, 190);
     pen.stroke();
+  },
+  lens(pen) {
+    // One of a pair of reading glasses, with its number.
+    pen.strokeStyle = "#a8201a";
+    pen.lineWidth = 22;
+    pen.fillStyle = "#dbe4e7";
+    pen.beginPath();
+    pen.ellipse(256, 262, 158, 132, 0, 0, 2 * Math.PI);
+    pen.fill();
+    pen.stroke();
+    pen.beginPath();
+    pen.moveTo(98, 226);
+    pen.lineTo(34, 196);
+    pen.moveTo(414, 226);
+    pen.lineTo(478, 196);
+    pen.stroke();
+    pen.fillStyle = INK;
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.font = `700 96px ${getComputedStyle(document.body).fontFamily}`;
+    pen.fillText("+2.50", 256, 268);
+  },
+  tint(pen) {
+    pen.fillStyle = TINTS.red;
+    pen.fillRect(0, 0, SIZE / 2, SIZE);
+    pen.fillStyle = TINTS.green;
+    pen.fillRect(SIZE / 2, 0, SIZE / 2, SIZE);
+    [[128, 256], [384, 256]].forEach(([x, y], i) => ring(pen, x + (i ? -10 : 10), y, 27, [1.57, 3.14][i]));
+  },
+  close(pen) {
+    // A page held right in front of an eye.
+    pen.fillStyle = "#dbe4e7";
+    pen.fillRect(0, 0, SIZE, SIZE);
+    pen.save();
+    pen.translate(330, 256);
+    pen.transform(1, -0.16, 0, 1, 0, 0);
+    pen.fillStyle = "#fff";
+    pen.fillRect(-84, -150, 168, 300);
+    pen.fillStyle = "#000";
+    for (let i = 0; i < 7; i++) pen.fillRect(-58, -112 + 34 * i, i === 6 ? 62 : 116, 12);
+    pen.restore();
+    pen.strokeStyle = INK;
+    pen.lineWidth = 16;
+    pen.fillStyle = "#fff";
+    pen.beginPath();
+    pen.arc(96, 256, 92, -1.1, 1.1);
+    pen.stroke();
+    pen.fillStyle = "#38625f";
+    pen.beginPath();
+    pen.ellipse(180, 256, 15, 42, 0, 0, 2 * Math.PI);
+    pen.fill();
   },
   lines(pen) {
     pen.translate(256, 256);

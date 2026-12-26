@@ -48,20 +48,29 @@ The website's Results page has every result, including the scans it missed. `GET
 
 ## Test your own eyes
 
-[![An optician's case with twelve round lenses. Each shows one of the tests and how many minutes it takes.](docs/images/eye-test.jpg)](https://retinascope-ai.vercel.app/eye-test)
+[![An optician's case with fifteen round lenses. Each shows one of the tests and how many minutes it takes.](docs/images/eye-test.jpg)](https://retinascope-ai.vercel.app/eye-test)
 
-The [eye test](https://retinascope-ai.vercel.app/eye-test) has twelve tests. Take the 7-minute check, or pick what you want to
-know. First it measures the screen with a bank card, then how far away you sit with your
-[blind spot](https://pmc.ncbi.nlm.nih.gov/articles/PMC6976612/).
+The [eye test](https://retinascope-ai.vercel.app/eye-test) has fifteen tests. Nine of them end in a power for your left and your
+right eye, in diopters like −1.50. The 14-minute power check takes the four that matter most. First the site measures your screen
+with a bank card, then how far away you sit with your [blind spot](https://pmc.ncbi.nlm.nih.gov/articles/PMC6976612/).
 
-| Do I need glasses? | What you do | What you learn |
+| What power do I need? | What you do | What it adds |
 | :-- | :-- | :-- |
 | **Sharpness** | Find the gap in shrinking rings | Each eye on the eye-chart scale, such as 20/20 or 6/6 |
-| **Far sight** | The same from 3 meters away. Point with your arm, and the camera reads your answer | Whether you're short-sighted |
-| **Glasses power** | Look from several distances, with a sheet of paper as the ruler | Roughly which lenses you need |
-| **Line check** | Say which line in a fan looks darkest | Signs of astigmatism |
+| **Far sight** | The same from 3 meters away. Point with your arm, and the camera reads your answer | Short sight, even a little |
+| **Glasses power** | Look from several distances, with a sheet of paper as the ruler | Minus powers |
+| **Borrowed lens** | The same through anybody's reading glasses | Plus powers, which hide from every other test |
+| **Red and green** | Say on which color the rings look sharper | Fine-tuning |
+| **Astigmatism** | Pick the darkest line in a fan, then find thin lines that vanish when blurred | Direction and strength of astigmatism |
+| **Close focus** | Find gaps from very close | The extra power you need for reading |
 | **Reading** | Read sentences that get smaller | Your reading speed and the smallest print you manage |
 | **Pinhole** | Look again through a tiny hole in a card | Whether glasses can fix your blur |
+
+The report puts it all together for each eye, says how sure it is, and writes it the way an optician would: SPH, CYL, AXIS and ADD.
+
+[![The report for both eyes: one large number for each, and below it what every test said, with the range of powers that fit](docs/images/power.jpg)](https://retinascope-ai.vercel.app/eye-test)
+
+The other six look for things no glasses can fix, so they give no power.
 
 | Are my eyes healthy? | What you do | What you learn |
 | :-- | :-- | :-- |
@@ -75,11 +84,13 @@ know. First it measures the screen with a bank card, then how far away you sit w
 The report sums it up in one line, such as "You probably need glasses" or "Book an eye exam", and says where exams are cheap or free.
 
 **How far to trust it.** Every test was checked on simulated people whose true sight is known. There, 95 in 100 sharpness
-results land within one and a half chart lines, and the glasses estimate is off by about 0.3 diopters. Real people are harder
-to measure. A different web test, compared with eye doctors' own results on
+results land within one and a half chart lines. For the power, we made up people whose eyes don't quite follow the rules the test
+believes in: with six tests combined, about 4 in 5 were within half a diopter, and after the power check alone the usual miss was
+0.4 to 0.7 diopters. Real people are harder to measure. A different web test, compared with eye doctors' own results on
 [120 patients](https://doi.org/10.1038/s41433-021-01760-2), agreed to within about two lines, and a phone app that estimates
-glasses the same way was off by [0.65 diopters](https://doi.org/10.1167/tvst.11.2.40). These tests have not been compared with a
-clinic. They can't look inside the eye, and a [grid misses about one in three cases](https://pubmed.ncbi.nlm.nih.gov/36795396/)
+glasses the same way was off by [0.65 diopters](https://doi.org/10.1167/tvst.11.2.40). These tests have not been compared
+with a clinic, and we found no study that tried the borrowed lens at home, so let an optician measure you before you order glasses.
+No test here can look inside the eye, and a [grid misses about one in three cases](https://pubmed.ncbi.nlm.nih.gov/36795396/)
 of wet AMD, so they don't replace an eye exam. The page names the study behind each test.
 
 **What stays private.** All of it. The camera is off until you turn it on, its picture is read in your browser and never sent

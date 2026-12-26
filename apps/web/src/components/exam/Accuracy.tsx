@@ -33,17 +33,32 @@ const HOW: { what: string; how: string; source: { name: string; href: string } }
   },
   {
     what: "Glasses power",
-    how: "A short-sighted eye sees sharply up to a certain distance and no farther. If yours ends at 50 centimeters, you need about −2.00. A phone app that works this way was tried on 201 eyes and was off by 0.65 on average, while lenses come in steps of 0.25. It’s a hint of what to expect, not a prescription.",
+    how: "A short-sighted eye sees sharply up to a certain distance and no farther. If yours ends at 50 centimeters, you need about −2.00. A phone app that works this way was tried on 201 eyes and was off by 0.65 on average, while lenses come in steps of 0.25. That can’t replace a prescription, but it tells you what to expect.",
     source: { name: "Luo and others, 2022", href: "https://doi.org/10.1167/tvst.11.2.40" },
   },
   {
-    what: "Line check",
-    how: "Opticians have used a fan of lines since the 19th century. On a phone, in a study of 460 eyes, two out of three directions came out within 15 degrees of the optometrist’s. You see the fan three times, turned differently, and the result only counts if the dark lines point the same way every time.",
+    what: "Borrowed lens",
+    how: "An eye that needs plus power can hide it by focusing harder. Reading glasses of +2.50 make every eye 2.50 more short-sighted, and then its power shows like any other. Drugstore glasses are good enough for that: when a consumer council measured some, the lenses were mostly within about an eighth of a diopter of the label. We found no study that tried this at home, so this part rests on optics alone.",
+    source: { name: "Hong Kong Consumer Council", href: "https://www.consumer.org.hk/en/press-release/p-597-reading-glasses" },
+  },
+  {
+    what: "Red and green",
+    how: "Glass and eyes bend green light more than red. If the picture falls short of your retina, red comes closer to it and looks sharper. An app that uses the same trick with red and blue came within half a diopter of the usual exam for 85 in 100 measurements, in 307 people. Ours has fewer questions and a plain screen, so expect less.",
+    source: { name: "Salmerón-Campillo and others, 2025", href: "https://doi.org/10.1111/opo.13560" },
+  },
+  {
+    what: "Astigmatism",
+    how: "First the fan of lines that opticians have used since the 19th century, three times and turned differently. Only if the same direction stands out every time does the second part begin. It hides thin lines that run that way or across it, and compares how far you see each. On a phone, in a study of 460 eyes, two out of three directions came within 15 degrees of the optometrist’s, and strengths varied by about 0.8.",
     source: { name: "Su and others, 2025", href: "https://doi.org/10.3389/fbioe.2025.1678800" },
   },
   {
+    what: "Close focus",
+    how: "Opticians like you to keep half of your focusing in reserve, and reading glasses add what is then missing for a book. That rule was off by about a third of a diopter in a comparison of ways to choose reading glasses.",
+    source: { name: "Antona and others, 2008", href: "https://doi.org/10.1111/j.1444-0938.2007.00159.x" },
+  },
+  {
     what: "Reading",
-    how: "The print is sized for the distance you sit at, and the clock runs while you read. A web test of this kind matched the version used in clinics in 100 people, some of them with low vision.",
+    how: "The print is sized for the distance you sit at, and the clock runs while you read, one eye at a time. A web test of this kind matched the version used in clinics in 100 people, some of them with low vision.",
     source: { name: "Labiris and others, 2021", href: "https://doi.org/10.2147/OPTH.S314943" },
   },
   {
@@ -153,6 +168,10 @@ export function Accuracy() {
           <p className="mt-4 text-lg">
             Most of these tests have been tried on patients in one form or another. Ours are new versions, checked only on simulated
             people so far. Take a surprising result as a reason to test again, and then to have your eyes examined.
+          </p>
+          <p className="mt-4 text-lg">
+            For the power in diopters we made up people whose eyes don’t quite follow the rules the test believes in. With the answers of six
+            tests combined, about 4 in 5 were within half a diopter of the truth. After the power check alone, the usual miss was between 0.4 and 0.7.
           </p>
           <p className="mt-4 text-lg">
             It can’t look inside your eye. A clean result doesn’t rule out glaucoma, early drusen or a small retinal tear. It isn’t a medical device and

@@ -16,7 +16,7 @@ export function TestMenu({ onPick }: { onPick: (tests: TestName[]) => void }) {
               <h2 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">{title}</h2>
               <p className="mt-4 max-w-[52ch] text-lg">{text}</p>
               <button type="button" className="button mt-6 bg-limbus text-white hover:bg-iris" onClick={() => onPick(names)}>
-                Take all six, {minutes(names)} minutes
+                Take all {names.length}, {minutes(names)} minutes
               </button>
               <ul className="mt-10">
                 {tests.map((test) => (

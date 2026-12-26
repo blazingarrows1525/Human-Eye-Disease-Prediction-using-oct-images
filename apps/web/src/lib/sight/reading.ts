@@ -42,7 +42,25 @@ export const SENTENCES: Sentence[] = [
   { text: "Her new bicycle has a bell that sounds like a little duck.", word: "bell", others: ["horn", "lamp"] },
   { text: "It took the farmer all morning to move the horses uphill.", word: "horses", others: ["sheep", "goats"] },
   { text: "I left my umbrella on the bus and had to run home wet.", word: "umbrella", others: ["wallet", "jacket"] },
+  { text: "The bus was so full that we stood until we reached the lake.", word: "lake", others: ["airport", "forest"] },
+  { text: "She keeps a silver ring and two old coins in a wooden box.", word: "ring", others: ["watch", "spoon"] },
+  { text: "Two brown dogs ran across the field to meet the old farmer.", word: "dogs", others: ["foxes", "ponies"] },
+  { text: "The baker opens his shop at five and closes it before noon.", word: "five", others: ["eight", "ten"] },
+  { text: "After dinner my uncle plays the piano and everybody sings.", word: "piano", others: ["guitar", "drums"] },
+  { text: "A strong wind blew the red kite over the roof of the barn.", word: "kite", others: ["balloon", "flag"] },
+  { text: "The doctor wrote his number on the back of a yellow card.", word: "yellow", others: ["green", "purple"] },
+  { text: "My brother planted three apple trees behind the new house.", word: "apple", others: ["cherry", "plum"] },
+  { text: "The museum is free on Sunday but closed every second Monday.", word: "museum", others: ["library", "theater"] },
+  { text: "They waited an hour for the ferry and shared a warm blanket.", word: "blanket", others: ["sandwich", "pillow"] },
+  { text: "The clerk put the heavy suitcase on the scale and frowned.", word: "suitcase", others: ["package", "basket"] },
+  { text: "On cold mornings the windows of the car are covered in ice.", word: "ice", others: ["mud", "dust"] },
 ];
+
+const shuffled = <T,>(list: T[], roll: () => number) => list.map((item) => ({ item, at: roll() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
+
+/** Each eye gets half of the sentences, so that the second eye can't answer from memory. */
+export const sentencesFor = (eye: "right" | "left", roll: () => number) =>
+  shuffled(SENTENCES.filter((_, i) => i % 2 === (eye === "right" ? 0 : 1)), roll).map((sentence) => ({ ...sentence, choices: shuffled([sentence.word, ...sentence.others], roll) }));
 
 /** Six characters count as one word, the usual measure, so short words don't make fast readers. */
 export const wordsPerMinute = (characters: string, milliseconds: number) => (characters.length / 6) * (60000 / milliseconds);
