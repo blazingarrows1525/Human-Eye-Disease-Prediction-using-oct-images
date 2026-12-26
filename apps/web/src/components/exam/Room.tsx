@@ -11,7 +11,10 @@ const LIGHTS: Partial<Record<Stage["name"], string>> = {
   sharpness: "#fff",
   far: "#fff",
   glasses: "#fff",
+  lens: "#fff",
+  tint: "#fff",
   lines: "#fff",
+  close: "#fff",
   reading: "#fff",
   pinhole: "#fff",
   contrast: `rgb(${GRAY.code} ${GRAY.code} ${GRAY.code})`,
@@ -25,12 +28,14 @@ interface RoomProps {
   stage: Stage;
   share: number;
   note?: string;
+  /** The powers known by now, for each eye. */
+  soFar?: string;
   onLeave: () => void;
   children: ReactNode;
 }
 
 /** The whole window, with nothing in it but the test. Its light changes with what is tested. */
-export function Room({ stage, share, note, onLeave, children }: RoomProps) {
+export function Room({ stage, share, note, soFar, onLeave, children }: RoomProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   // Before the page is painted, and before the dialog is taken off it: only then does closing return the focus.
   useLayoutEffect(() => {
@@ -57,10 +62,11 @@ export function Room({ stage, share, note, onLeave, children }: RoomProps) {
       style={{ backgroundColor: LIGHTS[stage.name] ?? PAPER }}
     >
       <div className="flex min-h-full flex-col">
-        <div className="flex items-center gap-6 px-4 py-3 sm:px-6">
-          <div role="progressbar" aria-label="How far you are" aria-valuenow={Math.round(100 * share)} className="h-1.5 flex-1 bg-current/15">
+        <div className="relative z-10 flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3 sm:px-6">
+          <div role="progressbar" aria-label="How far you are" aria-valuenow={Math.round(100 * share)} className="h-1.5 min-w-24 flex-1 bg-current/15">
             <div className="h-full bg-current transition-[width] duration-700" style={{ width: `${100 * share}%` }} />
           </div>
+          {soFar && <p className="shrink-0 text-base font-bold tabular-nums">{soFar}</p>}
           {note && <p className="shrink-0 text-base max-sm:hidden">{note}</p>}
           <button type="button" onClick={onLeave} className="link shrink-0 py-1 text-base">
             Leave the test

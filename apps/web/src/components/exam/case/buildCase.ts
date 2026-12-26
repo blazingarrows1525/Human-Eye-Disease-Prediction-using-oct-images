@@ -81,13 +81,13 @@ export function buildCase(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext,
   let columns = 0;
   let size = { width: 0, depth: 0, height: 0 };
 
-  /** Six lenses in a row on wide screens, three on narrow ones. */
+  /** Five lenses in a row on wide screens, three on narrow ones. */
   function arrange(next: number) {
     if (next === columns) return;
     columns = next;
     box.traverse((part) => part instanceof THREE.Mesh && part.geometry !== shapes.slot && part.geometry.dispose());
     box.clear();
-    const rows = TESTS.length / columns;
+    const rows = Math.ceil(TESTS.length / columns);
     const width = columns * ACROSS + 0.35;
     const depth = rows * DEEP + 0.3;
     size = { width, depth, height: FLOOR + (rows - 1) * STEP };
@@ -106,7 +106,7 @@ export function buildCase(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext,
       for (let column = 0; column < columns; column++) {
         const x = (column - (columns - 1) / 2) * ACROSS;
         add(shapes.slot, velvet, x, top + 0.03, z + 0.2);
-        lenses[row * columns + column].home.set(x, top + 0.44, z + 0.02);
+        lenses[row * columns + column]?.home.set(x, top + 0.44, z + 0.02);
       }
     }
     // The shell follows the stairs at the sides and stands open at the front.
@@ -139,7 +139,7 @@ export function buildCase(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext,
       return hit ? hit.object.userData.index : null;
     },
     draw(dt: number, aspect: number, active: number | null, look: { x: number; y: number }, isNew: (...numbers: number[]) => boolean) {
-      arrange(aspect > 1.15 ? 6 : 3);
+      arrange(aspect > 1.15 ? 5 : 3);
       turn.x = ease(turn.x, 0.16 * look.x, dt, 5);
       turn.y = ease(turn.y, 0.07 * look.y, dt, 5);
 

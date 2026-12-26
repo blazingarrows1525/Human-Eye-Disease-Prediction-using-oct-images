@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { letterHeight, PRINT, SENTENCES, summarize, wordsPerMinute, type Line, type ReadingAnswer } from "@/lib/sight/reading";
+import type { Look } from "@/lib/sight/focus";
+import { letterHeight, PRINT, sentencesFor, summarize, wordsPerMinute, type Line, type ReadingAnswer } from "@/lib/sight/reading";
 import type { Setup } from "@/lib/sight/screen";
+import type { Eye } from "./tests";
 
 /** Smaller letters than this turn into mush on any screen, in device pixels. */
 const FEWEST_PIXELS = 7;
 
-const shuffled = <T,>(list: T[]) => list.map((item) => ({ item, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
+/** Letters crowd each other in a sentence, so they have to be this much larger than a ring on its own, in logMAR. */
+const CROWDED = 0.1;
 
 /** How tall a letter like x is in this font, as a share of the font's size. */
 function measureX(element: HTMLElement): number {
@@ -18,8 +21,8 @@ function measureX(element: HTMLElement): number {
 }
 
 /** Sentences that get smaller. A question after each makes sure it was really read. */
-export function ReadingTest({ setup, onDone }: { setup: Setup; onDone: (answer: ReadingAnswer | null) => void }) {
-  const [sentences] = useState(() => shuffled(SENTENCES).map((sentence) => ({ ...sentence, choices: shuffled([sentence.word, ...sentence.others]) })));
+export function ReadingTest({ eye, setup, onDone }: { eye: Eye; setup: Setup; onDone: (answer: ReadingAnswer | null, looks: Look[]) => void }) {
+  const [sentences] = useState(() => sentencesFor(eye, Math.random));
   const [lines, setLines] = useState<Line[]>([]);
   const [step, setStep] = useState<"ready" | "reading" | "question">("ready");
   const [share, setShare] = useState<number | null>(null);
@@ -36,7 +39,9 @@ export function ReadingTest({ setup, onDone }: { setup: Setup; onDone: (answer: 
   function next(read: boolean) {
     const all = [...lines, { level, speed: read ? wordsPerMinute(sentence.text, took.current) : 0, read }];
     const smaller = letterHeight(level - PRINT.step, setup.distance) * setup.pixelsPerMm;
-    if (!read || smaller < FEWEST_PIXELS || level - PRINT.step < PRINT.smallest || all.length === sentences.length) return onDone(summarize(all));
+    if (!read || smaller < FEWEST_PIXELS || level - PRINT.step < PRINT.smallest || all.length === sentences.length) {
+      return onDone(summarize(all), all.map((line) => ({ distance: setup.distance, level: line.level - CROWDED, choices: sentence.choices.length, right: line.read })));
+    }
     setLines(all);
     setStep("ready");
   }

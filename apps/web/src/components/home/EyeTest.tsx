@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LensChart } from "../exam/LensChart";
-import { minutes, SHORT } from "../exam/tests";
+import { minutes, POWER } from "../exam/tests";
 
 const ROWS = [
   { text: "HOW", wide: 0.2, tall: 0.115 },
@@ -21,8 +21,8 @@ export function EyeTest() {
           How sharp are your own eyes?
         </h2>
         <p className="text-xl leading-snug">
-          Find out whether you need glasses, and look for early signs of trouble. Twelve tests, from sharpness to side vision. The
-          short check takes {minutes(SHORT)} minutes and a bank card.
+          Find the power of each eye in diopters, and look for early signs of trouble. Fifteen tests, from sharpness to side vision. The
+          power check takes {minutes(POWER)} minutes, a bank card and some paper.
         </p>
         <Link href="/eye-test" className="button pointer-events-auto bg-white text-limbus hover:bg-tear">
           Take the eye test
