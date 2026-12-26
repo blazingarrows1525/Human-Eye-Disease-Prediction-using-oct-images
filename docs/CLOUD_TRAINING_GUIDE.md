@@ -81,7 +81,7 @@ python -m ml.report_card --checkpoint artifacts/<new>/best.pt --previous artifac
   --out apps/web/src/data/results.json --out apps/api/app/data/results.json
 ```
 
-This writes every number on the Eye test page and in `GET /v1/benchmarks`.
+This writes every number on the Results page and in `GET /v1/benchmarks`.
 
 ## 5. Export it and update the website
 
