@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import type { Results } from "@/lib/sight/advice";
 import { forget, history, keep, readDiary, type Entry } from "@/lib/sight/diary";
+import type { Power } from "@/lib/sight/focus";
 import { snellen } from "@/lib/sight/screen";
+import { diopters, isVague } from "./Powers";
 import { Part } from "./Report";
 
 /** Today on this person's calendar, like 2026-12-26. */
@@ -12,7 +14,12 @@ const today = () => {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 };
 
+/** From strong minus powers up to none, and a little beyond. */
+const POWERS: [number, number] = [-8, 2];
+const sure = (power?: Power) => (power && !isVague(power) ? power.glasses : undefined);
 const LINES: { name: string; of: (results: Results) => number | undefined; label: (value: number) => string; range: [number, number] }[] = [
+  { name: "Power, left eye", of: ({ left }) => sure(left.focus), label: diopters, range: POWERS },
+  { name: "Power, right eye", of: ({ right }) => sure(right.focus), label: diopters, range: POWERS },
   { name: "Sharpness, left eye", of: ({ left }) => left.near?.value, label: (v) => snellen(v).feet, range: [1, -0.3] },
   { name: "Sharpness, right eye", of: ({ right }) => right.near?.value, label: (v) => snellen(v).feet, range: [1, -0.3] },
   { name: "Far sight, left eye", of: ({ left }) => left.far?.value, label: (v) => snellen(v).feet, range: [1, -0.3] },
@@ -31,7 +38,7 @@ export function Diary({ results }: { results: Results }) {
   const charts = LINES.map((line) => ({ ...line, points: history(entries, line.of) })).filter(({ points }) => points.length > 1);
 
   return (
-    <Part title="Watch it over time" text="One test on one day says little. A change over weeks says a lot, so test yourself from the same seat about once a month.">
+    <Part title="Watch it over time" text="One test on one day says little. A change over weeks says a lot, so test yourself from the same seat about once a month. If a power has moved by a whole diopter, have it measured.">
       <div className="flex flex-wrap items-center gap-4 print:hidden">
         <button
           type="button"

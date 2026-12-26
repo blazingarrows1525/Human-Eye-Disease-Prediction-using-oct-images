@@ -5,6 +5,7 @@ import { CIRCLE as LOOK, drawCircle } from "@/lib/sight/draw";
 import { BENT } from "@/lib/sight/plan";
 import { degreesToMm, type Setup } from "@/lib/sight/screen";
 import { startSearch, type Threshold } from "@/lib/sight/threshold";
+import { FourPlaces } from "./FourPlaces";
 import { Progress } from "./Progress";
 import { PAUSE_MS } from "./RingTest";
 import { useViewport } from "./useViewport";
@@ -40,39 +41,21 @@ export function BentTest({ setup, onDone }: { setup: Setup; onDone: (result: Thr
     }, PAUSE_MS);
   }
 
-  const latest = useRef(answer);
-  useEffect(() => {
-    latest.current = answer;
-  });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const choice = Number(event.key) - 1;
-      if (!event.repeat && choice >= 0 && choice < BENT.choices) latest.current(choice);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   return (
     <div className="grid justify-items-center gap-6">
-      <div className="grid grid-cols-2" style={{ width: (2 * room) / dpr, height: (2 * room) / dpr }}>
-        {trial.turns.map((turn, i) => (
-          <button key={i} type="button" onClick={() => answer(i)} aria-label={`Circle ${i + 1}`} className="relative grid cursor-pointer touch-manipulation place-items-center outline-offset-[-6px] hover:bg-white/8">
-            {!waiting && (
-              <CirclePicture
-                radius={CIRCLE.radius * degree}
-                thickness={CIRCLE.thickness * degree}
-                bend={i === trial.odd ? (10 ** trial.level / 60) * degree : 0}
-                turn={turn}
-                dpr={dpr}
-              />
-            )}
-            <span aria-hidden="true" className="absolute bottom-2 left-3 text-base opacity-60">
-              {i + 1}
-            </span>
-          </button>
-        ))}
-      </div>
+      <FourPlaces size={(2 * room) / dpr} name="Circle" onAnswer={answer}>
+        {(i) =>
+          !waiting && (
+            <CirclePicture
+              radius={CIRCLE.radius * degree}
+              thickness={CIRCLE.thickness * degree}
+              bend={i === trial.odd ? (10 ** trial.level / 60) * degree : 0}
+              turn={trial.turns[i]}
+              dpr={dpr}
+            />
+          )
+        }
+      </FourPlaces>
       <Progress share={progress}>Which circle isn’t round? Tap it, or press its number. Can’t tell? Guess.</Progress>
     </div>
   );
