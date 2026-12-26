@@ -16,6 +16,9 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import onnx
+import onnxruntime as ort
 import pandas as pd
 from PIL import Image
 
@@ -42,6 +45,7 @@ PICKS = {
 STEPS = ("drusen", "Inside an app window")  # the upload that How it works follows from start to answer
 SHOWABLE = {"kermany", "octdl"}  # both CC BY 4.0. The third collection's license does not clearly allow showing scans.
 FRAME = 3  # pixels trimmed from every edge of a picture, because some originals carry a thin bright frame
+MAPS = 6  # how many of a stage's maps How it works shows
 WIDEST = 2.3  # crop empty rows until a picture is at least this many times wider than it is tall
 
 
@@ -51,6 +55,48 @@ def view_box(scan: Image.Image) -> tuple[int, int, int, int]:
     _, (_, top, _, bottom), _ = crop_retinal_band_with_box(scan)
     start = min(max(FRAME, (top + bottom - height) // 2), scan.height - FRAME - height)
     return FRAME, start, scan.width - FRAME, start + height
+
+
+def inner_maps(
+    model_path: Path, x: np.ndarray, content: tuple[int, int, int, int]
+) -> list[tuple[int, np.ndarray]]:
+    """What the network makes of one scan after each of its four stages: how many maps, and a few of them, from 0 to 1.
+
+    Each stage makes hundreds of maps. These are the ones with the clearest shapes on the scan itself, and no two of
+    them alike.
+    """
+    model = onnx.load(str(model_path))
+    ends: dict[str, str] = {}
+    for node in model.graph.node:
+        if node.op_type == "Add" and node.name.startswith("/stages/") and node.name.count("/") == 5:
+            ends[node.name.split("/")[2]] = node.output[0]
+    names = list(ends.values())
+    known = {output.name for output in model.graph.output}
+    model.graph.output.extend(
+        onnx.helper.make_tensor_value_info(name, onnx.TensorProto.FLOAT, None) for name in names if name not in known
+    )
+    session = ort.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
+    stages = []
+    for output in session.run(names, {"input": x}):
+        maps = output[0]
+        shrink = x.shape[-1] / maps.shape[-1]
+        left, top, right, bottom = (round(edge / shrink) for edge in content)
+        inside = maps[:, top:bottom, left:right]
+        flat = inside - inside.mean(axis=(1, 2), keepdims=True)
+        spread = (flat**2).sum(axis=(1, 2)) + 1e-9
+        smooth = (flat[:, :, 1:] * flat[:, :, :-1]).sum(axis=(1, 2)) / spread
+        smooth += (flat[:, 1:] * flat[:, :-1]).sum(axis=(1, 2)) / spread
+        unit = (flat / np.sqrt(spread)[:, None, None]).reshape(len(maps), -1)
+        chosen: list[int] = []
+        for i in np.argsort(-smooth):
+            if all(abs(unit[i] @ unit[j]) < 0.8 for j in chosen):
+                chosen.append(int(i))
+            if len(chosen) == MAPS:
+                break
+        low = np.percentile(inside[chosen], 1, axis=(1, 2))[:, None, None]
+        high = np.percentile(inside[chosen], 99, axis=(1, 2))[:, None, None]
+        stages.append((len(maps), np.clip((maps[chosen] - low) / (high - low + 1e-9), 0, 1)))
+    return stages
 
 
 def heat_map(result: dict[str, Any]) -> Image.Image:
@@ -136,6 +182,16 @@ def main() -> None:
     _, box, _ = crop_retinal_band_with_box(upload)
     size = (engine.input_height, engine.input_width)
     result = engine.predict(upload)
+    x, _, content = engine._preprocess_with_meta(upload)
+    stages = inner_maps(args.bundle / "model.onnx", x, content)
+    # One row for each stage, every map at its real size.
+    sheet = Image.new("L", (MAPS * stages[0][1].shape[2], sum(maps.shape[1] for _, maps in stages)))
+    row = 0
+    for _, maps in stages:
+        for i, picture in enumerate(maps):
+            sheet.paste(Image.fromarray((255 * picture).astype(np.uint8)), (i * picture.shape[1], row))
+        row += maps.shape[1]
+    sheet.save(folder / "step-maps.webp", format="WEBP", lossless=True, method=6)
     steps = {
         "whole": save(upload.copy(), "step-whole.webp", 1200, 82),
         "heat": save(heat_map(result), "step-heat.webp", 1200, 82),
@@ -143,6 +199,8 @@ def main() -> None:
         "upload": list(upload.size),
         "box": [round(v / full, 4) for v, full in zip(box, (*upload.size, *upload.size), strict=True)],
         "size": [size[1], size[0]],
+        "maps": "/scans/step-maps.webp",
+        "stages": [{"maps": total, "shown": MAPS, "width": m.shape[2], "height": m.shape[1]} for total, m in stages],
         "probabilities": result["probabilities"],
     }
     out = args.web / "src" / "data" / "scans.json"

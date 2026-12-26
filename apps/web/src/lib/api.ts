@@ -8,6 +8,8 @@ export interface Reading {
   /** True when wet AMD or diabetic swelling is likely enough to deserve a prompt check, whatever came first. */
   referral_alert: boolean;
   ood: { is_ood: boolean; reasons: string[] };
+  /** The part of the picture that the model read: left, top, right and bottom, from 0 to 1. */
+  crop?: [number, number, number, number];
   gradcam_overlay_data_url: string | null;
 }
 
