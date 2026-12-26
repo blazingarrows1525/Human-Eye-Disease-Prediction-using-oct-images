@@ -1,0 +1,52 @@
+import type { ReactNode } from "react";
+import type { Eye } from "./Exam";
+
+interface BriefProps {
+  title: string;
+  picture: ReactNode;
+  children: ReactNode;
+  /** For dark backgrounds. */
+  dark?: boolean;
+  onStart: () => void;
+}
+
+/** What to do next, in one screen, before each test. */
+export function Brief({ title, picture, children, dark, onStart }: BriefProps) {
+  return (
+    <div className="grid w-full max-w-5xl items-center gap-x-16 gap-y-8 beside:grid-cols-2">
+      <div className="grid justify-items-center">{picture}</div>
+      <div>
+        <h2 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">{title}</h2>
+        <div className="mt-5 grid max-w-[46ch] gap-3 text-lg">{children}</div>
+        <button
+          type="button"
+          autoFocus
+          data-main
+          onClick={onStart}
+          className={`button mt-7 ${dark ? "bg-white text-limbus hover:bg-tear" : "bg-limbus text-white hover:bg-iris"}`}
+        >
+          Start
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Both eyes as a mirror shows them, with a paddle over the one to cover. */
+export function EyesPicture({ covered }: { covered?: Eye }) {
+  return (
+    <div aria-hidden="true" className="mb-[14%] grid w-full max-w-md grid-cols-2 gap-5">
+      {(["left", "right"] as const).map((eye) => (
+        <div key={eye} className="relative aspect-square">
+          <img src="/eye/iris-1024.webp" alt="" className={`h-full w-full rounded-full ${eye === "right" ? "-scale-x-100" : ""}`} />
+          {eye === covered && (
+            <div className="exam-paddle absolute inset-[-7%]">
+              <div className="h-full w-full rounded-full bg-limbus shadow-[inset_0_6px_14px_rgb(255_255_255/0.16),0_16px_30px_-12px_rgb(0_0_0/0.6)]" />
+              <div className="absolute top-[94%] left-[43%] h-[42%] w-[14%] rounded-b-full bg-limbus" />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

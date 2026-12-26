@@ -1,4 +1,4 @@
-import { buildProgram, loadTexture } from "../webgl";
+import { buildProgram, findUniforms, loadTexture, runStage } from "../webgl";
 
 /** How strongly each change to central vision shows, from 0 to 1. */
 export interface Sight {
@@ -76,15 +76,8 @@ export function startSight({ canvas, sight, wander, onReady }: Options): () => v
   const program = context && buildProgram(context, FRAGMENT);
   if (!context || !program) return () => {};
   const gl = context;
-  const at = Object.fromEntries(
-    ["uRes", "uGaze", "uCrop", "uBend", "uSmudge", "uBlur"].map((name) => [name, gl.getUniformLocation(program, name)]),
-  );
-
-  let stopped = false;
-  let frame = 0;
-  let onScreen = false;
+  const at = findUniforms(gl, program, ["uRes", "uGaze", "uCrop", "uBend", "uSmudge", "uBlur"]);
   let photo: WebGLTexture | null = null;
-  let last = 0;
   const now: Sight = { ...sight() };
   const gaze = { x: 0.42, y: 0.6 };
   const aim = { x: 0.42, y: 0.6, moved: -Infinity };
@@ -96,19 +89,7 @@ export function startSight({ canvas, sight, wander, onReady }: Options): () => v
     aim.moved = performance.now();
   }
 
-  function draw(time: number) {
-    frame = requestAnimationFrame(draw);
-    const dt = Math.min((time - last) / 1000, 0.1);
-    last = time;
-    const fit = Math.min(window.devicePixelRatio || 1, 1.5);
-    const width = Math.max(2, Math.round(canvas.clientWidth * fit));
-    const height = Math.max(2, Math.round(canvas.clientHeight * fit));
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-      gl.viewport(0, 0, width, height);
-    }
-
+  function draw(time: number, dt: number, aspect: number, isNew: (...numbers: number[]) => boolean) {
     // Until the visitor takes over, the gaze reads along the sign.
     const alone = wander && time - aim.moved > 5000;
     const goalX = alone ? 0.51 + 0.22 * Math.sin(time / 1700) : aim.x;
@@ -118,51 +99,30 @@ export function startSight({ canvas, sight, wander, onReady }: Options): () => v
     gaze.y += (goalY - gaze.y) * follow;
     const goal = sight();
     for (const key of ["bend", "smudge", "blur"] as const) now[key] += (goal[key] - now[key]) * (1 - Math.exp(-dt * 5));
+    if (!isNew(gaze.x, gaze.y, now.bend, now.smudge, now.blur)) return;
 
-    const stageAspect = width / height;
     gl.useProgram(program);
     gl.bindTexture(gl.TEXTURE_2D, photo);
-    gl.uniform2f(at.uRes, width, height);
+    gl.uniform2f(at.uRes, canvas.width, canvas.height);
     gl.uniform2f(at.uGaze, gaze.x, gaze.y);
-    gl.uniform2f(at.uCrop, Math.min(1, stageAspect / PHOTO_ASPECT), Math.min(1, PHOTO_ASPECT / stageAspect));
+    gl.uniform2f(at.uCrop, Math.min(1, aspect / PHOTO_ASPECT), Math.min(1, PHOTO_ASPECT / aspect));
     gl.uniform1f(at.uBend, now.bend);
     gl.uniform1f(at.uSmudge, now.smudge);
     gl.uniform1f(at.uBlur, now.blur);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  function run() {
-    cancelAnimationFrame(frame);
-    if (stopped || !photo || !onScreen || document.hidden) return;
-    last = performance.now();
-    frame = requestAnimationFrame(draw);
+  async function load() {
+    photo = await loadTexture(gl, PHOTO);
+    onReady();
   }
 
-  const watcher = new IntersectionObserver(
-    ([entry]) => {
-      onScreen = entry.isIntersecting;
-      if (onScreen && !photo) {
-        loadTexture(gl, PHOTO).then((texture) => {
-          photo = texture;
-          run();
-          onReady();
-        }, () => {});
-      }
-      run();
-    },
-    { rootMargin: "50% 0px" },
-  );
-  watcher.observe(canvas);
-  document.addEventListener("visibilitychange", run);
   canvas.addEventListener("pointermove", onPointer, { passive: true });
   canvas.addEventListener("pointerdown", onPointer, { passive: true });
-  gl.bindVertexArray(gl.createVertexArray());
+  const stop = runStage({ canvas, gl, load, draw, onFail: () => {} });
 
   return () => {
-    stopped = true;
-    cancelAnimationFrame(frame);
-    watcher.disconnect();
-    document.removeEventListener("visibilitychange", run);
+    stop();
     canvas.removeEventListener("pointermove", onPointer);
     canvas.removeEventListener("pointerdown", onPointer);
     gl.deleteTexture(photo);

@@ -87,7 +87,7 @@ async def get_conditions() -> dict[str, Any]:
 
 @router.get("/benchmarks")
 async def get_benchmarks() -> dict[str, Any]:
-    """How the model did on scans it had never seen: the same numbers as the website's Eye test."""
+    """How the model did on scans it had never seen: the same numbers as the website's Results page."""
     return {"results": _load_json("results.json"), "disclaimer": _disclaimer()}
 
 
