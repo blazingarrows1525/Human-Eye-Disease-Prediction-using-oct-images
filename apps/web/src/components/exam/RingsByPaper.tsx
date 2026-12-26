@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { startFocus, type Answer, type Look } from "@/lib/sight/focus";
 import { finestLogMar, type Setup } from "@/lib/sight/screen";
 import { Dial, DIAL_ROOM } from "./Dial";
-import { inCentimeters, PaperStep, startDrift, usePaper } from "./PaperStep";
+import { PaperStep, reminder, startDrift, usePaper } from "./PaperStep";
 import { Progress } from "./Progress";
 import { RingPicture } from "./RingPicture";
 import { dialSize, fitGap, PAPER_TONE, PAUSE_MS } from "./RingTest";
+import type { Eye } from "./tests";
 import { useViewport } from "./useViewport";
 
 /** Rings from one distance before the paper is used again. */
 const BLOCK = 8;
 
 interface RingsByPaperProps {
+  eye: Eye;
   setup: Setup;
   /** Everything this eye has already answered. It decides what is worth asking. */
   before: Answer[];
@@ -27,7 +29,7 @@ interface RingsByPaperProps {
 }
 
 /** Rings from a few known distances, as close as half a sheet of paper. Where they turn sharp tells the power. */
-export function RingsByPaper({ setup, before, rounds, wanted, lens = 0, distanceNow, onDone }: RingsByPaperProps) {
+export function RingsByPaper({ eye, setup, before, rounds, wanted, lens = 0, distanceNow, onDone }: RingsByPaperProps) {
   const viewport = useViewport();
   const size = dialSize(viewport);
   const largest = (DIAL_ROOM * size * viewport.dpr) / 5.4;
@@ -79,6 +81,7 @@ export function RingsByPaper({ setup, before, rounds, wanted, lens = 0, distance
         ruler={ruler}
         place={place}
         first={!looks.current.length}
+        eye={eye}
         onReady={() => {
           drift.hold();
           setTrial(pick());
@@ -93,7 +96,7 @@ export function RingsByPaper({ setup, before, rounds, wanted, lens = 0, distance
       <Dial size={size} choices={8} tone={PAPER_TONE} onAnswer={answer}>
         {!waiting && <RingPicture gap={trial.gap} direction={trial.direction} background={1} ink={0} dpr={viewport.dpr} />}
       </Dial>
-      <Progress share={progress}>Stay {inCentimeters(distance)} centimeters away. Can’t tell? Guess.</Progress>
+      <Progress share={progress}>{reminder(eye, distance)} Can’t tell? Guess.</Progress>
     </div>
   );
 }

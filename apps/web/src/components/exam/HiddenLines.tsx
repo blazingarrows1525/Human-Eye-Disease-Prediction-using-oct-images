@@ -6,9 +6,10 @@ import type { Focus } from "@/lib/sight/focus";
 import { PLACES, startCylinder } from "@/lib/sight/lines";
 import { finestLogMar, type Setup } from "@/lib/sight/screen";
 import { FourPlaces } from "./FourPlaces";
-import { inCentimeters, PaperStep, startDrift, usePaper } from "./PaperStep";
+import { PaperStep, reminder, startDrift, usePaper } from "./PaperStep";
 import { Progress } from "./Progress";
 import { fitGap, PAUSE_MS } from "./RingTest";
+import type { Eye } from "./tests";
 import { useViewport } from "./useViewport";
 
 /** Questions from one distance before the paper is used again. */
@@ -16,6 +17,7 @@ const BLOCK = 7;
 export const LINES_GRAY = `rgb(${BARS.gray} ${BARS.gray} ${BARS.gray})`;
 
 interface HiddenLinesProps {
+  eye: Eye;
   setup: Setup;
   known: Focus;
   lens: number;
@@ -26,7 +28,7 @@ interface HiddenLinesProps {
 }
 
 /** Thin lines in one of four places. They run along the sharp direction or across it, and vanish where the eye is out of focus. */
-export function HiddenLines({ setup, known, lens, direction, distanceNow, onDone }: HiddenLinesProps) {
+export function HiddenLines({ eye, setup, known, lens, direction, distanceNow, onDone }: HiddenLinesProps) {
   const { width, height, dpr } = useViewport();
   const size = Math.min(0.94 * width, 0.7 * height, 720);
   const ruler = usePaper();
@@ -77,6 +79,7 @@ export function HiddenLines({ setup, known, lens, direction, distanceNow, onDone
         ruler={ruler}
         place={place}
         first={!asked.current}
+        eye={eye}
         onReady={() => {
           drift.hold();
           setTrial(pick());
@@ -92,7 +95,7 @@ export function HiddenLines({ setup, known, lens, direction, distanceNow, onDone
       <FourPlaces size={size} name="Place" onAnswer={answer}>
         {(i) => !waiting && i === trial.where && <BarsPicture width={trial.gap} angle={direction + (trial.crossed ? 90 : 0)} dpr={dpr} />}
       </FourPlaces>
-      <Progress share={progress}>In which place are lines? Tap it, or press its number. Can’t tell? Guess. Stay {inCentimeters(distance)} centimeters away.</Progress>
+      <Progress share={progress}>In which place are lines? Tap it, or press its number. Can’t tell? Guess. {reminder(eye, distance)}</Progress>
     </div>
   );
 }

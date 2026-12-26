@@ -121,7 +121,7 @@ export function StageView({ stage, first, setup, pixelsPerMm, answers, worn, len
       );
     case "glasses":
       return briefed ? (
-        <RingsByPaper setup={setup} before={before} rounds={ROUNDS.glasses} distanceNow={distanceNow} onDone={(looks) => onDone({}, { [stage.eye]: looks })} />
+        <RingsByPaper eye={stage.eye} setup={setup} before={before} rounds={ROUNDS.glasses} distanceNow={distanceNow} onDone={(looks) => onDone({}, { [stage.eye]: looks })} />
       ) : (
         <Brief title={title} picture={picture} onStart={go}>
           {first ? (
@@ -150,13 +150,13 @@ export function StageView({ stage, first, setup, pixelsPerMm, answers, worn, len
         );
       }
       return briefed ? (
-        <RingsByPaper setup={setup} before={before} rounds={ROUNDS.lens} lens={through} distanceNow={distanceNow} onDone={(looks) => onDone({}, { [stage.eye]: looks })} />
+        <RingsByPaper eye={stage.eye} setup={setup} before={before} rounds={ROUNDS.lens} lens={through} distanceNow={distanceNow} onDone={(looks) => onDone({}, { [stage.eye]: looks })} />
       ) : (
         <Brief title={pickLens ? "Borrow some reading glasses" : title} picture={<EyesPicture covered={other(stage.eye)} glasses />} onStart={go} actions={pickLens}>
           {pickLens ? (
             <>
               <p>Any pair from a drugstore will do. They make every eye short-sighted by exactly the number on them, and so even a plus power shows up on a desk.</p>
-              <p>Put them on and cover your {other(stage.eye)} eye. Things beyond your hand turn blurry, and that’s how it should be.</p>
+              <p>Put them on and <strong>cover your {other(stage.eye)} eye</strong>. Things beyond your hand turn blurry, and that’s how it should be.</p>
             </>
           ) : (
             <p>The same again with your {stage.eye} eye. Keep the +{through.toFixed(2)} reading glasses on.</p>
@@ -165,7 +165,7 @@ export function StageView({ stage, first, setup, pixelsPerMm, answers, worn, len
       );
     case "tint":
       return briefed ? (
-        <TintTest setup={setup} before={before} lens={through} distanceNow={distanceNow} onDone={(tints) => onDone({}, { [stage.eye]: tints })} />
+        <TintTest eye={stage.eye} setup={setup} before={before} lens={through} distanceNow={distanceNow} onDone={(tints) => onDone({}, { [stage.eye]: tints })} />
       ) : (
         <Brief title={title} picture={<EyesPicture covered={other(stage.eye)} glasses={through > 0} />} onStart={go} actions={pickLens}>
           {first && (
@@ -179,7 +179,7 @@ export function StageView({ stage, first, setup, pixelsPerMm, answers, worn, len
       );
     case "lines":
       return briefed && known ? (
-        <LinesTest setup={setup} known={known} lens={through} distanceNow={distanceNow} onDone={(lines, power) => onDone(found({ lines, ...(power && { powers: { lines: power } }) }))} />
+        <LinesTest eye={stage.eye} setup={setup} known={known} lens={through} distanceNow={distanceNow} onDone={(lines, power) => onDone(found({ lines, ...(power && { powers: { lines: power } }) }))} />
       ) : (
         <Brief title={title} picture={<EyesPicture covered={other(stage.eye)} glasses={through > 0} />} onStart={go} actions={pickLens}>
           {first && (
@@ -193,7 +193,7 @@ export function StageView({ stage, first, setup, pixelsPerMm, answers, worn, len
       );
     case "close":
       return briefed ? (
-        <RingsByPaper setup={setup} before={before} rounds={ROUNDS.close} wanted="add" distanceNow={distanceNow} onDone={(looks) => onDone({}, { [stage.eye]: looks })} />
+        <RingsByPaper eye={stage.eye} setup={setup} before={before} rounds={ROUNDS.close} wanted="add" distanceNow={distanceNow} onDone={(looks) => onDone({}, { [stage.eye]: looks })} />
       ) : (
         <Brief title={title} picture={picture} onStart={go}>
           {first ? (

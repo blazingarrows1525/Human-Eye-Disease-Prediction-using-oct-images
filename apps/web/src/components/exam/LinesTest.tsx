@@ -6,6 +6,7 @@ import { judgeLines, ROUNDS, SPOKES, type Fan, type LinesAnswer } from "@/lib/si
 import { degreesToMm, type Setup } from "@/lib/sight/screen";
 import { HiddenLines } from "./HiddenLines";
 import { dialSize } from "./RingTest";
+import type { Eye } from "./tests";
 import { useViewport } from "./useViewport";
 
 const STEP = 180 / SPOKES;
@@ -13,6 +14,7 @@ const STEP = 180 / SPOKES;
 const STROKE = 2.5 / 60;
 
 interface LinesTestProps {
+  eye: Eye;
   setup: Setup;
   /** What the rings have told about this eye so far. */
   known: Focus;
@@ -22,11 +24,12 @@ interface LinesTestProps {
 }
 
 /** First whether one direction looks darker than the others, then how many diopters lie between the two. */
-export function LinesTest({ setup, known, lens = 0, distanceNow, onDone }: LinesTestProps) {
+export function LinesTest({ eye, setup, known, lens = 0, distanceNow, onDone }: LinesTestProps) {
   const [direction, setDirection] = useState<number | null>(null);
   if (direction === null) return <FanTest setup={setup} onDone={(fan) => (fan.direction === null ? onDone(fan) : setDirection(fan.direction))} />;
   return (
     <HiddenLines
+      eye={eye}
       setup={setup}
       known={known}
       lens={lens}
