@@ -200,6 +200,18 @@ def test_onnx_cam_overlay_rendering(tmp_path: Path) -> None:
         overlay = Image.open(BytesIO(base64.b64decode(big.json()["gradcam_overlay_data_url"].split(",")[1])))
         assert overlay.size == (1600, 640)
 
+        # Visitors see which part of their picture the model read, so a bad cut can explain a bad answer.
+        window = Image.new("RGB", (1000, 800), (60, 60, 66))
+        window.paste(Image.open(BytesIO(_make_oct_png_bytes((512, 256)))), (200, 300))
+        shot = BytesIO()
+        window.save(shot, format="PNG")
+        left, top, right, bottom = client.post(
+            "/v1/analyze", files={"file": ("window.png", shot.getvalue(), "image/png")}
+        ).json()["crop"]
+        assert 0.2 <= left <= 0.24  # the scan fades to black on this side
+        assert right == pytest.approx(0.712, abs=0.01)
+        assert 0.36 <= top < bottom <= 0.71
+
         photo = client.post(
             "/v1/analyze", files={"file": ("cat.png", _make_oct_png_bytes((512, 256), color=True), "image/png")}
         )
