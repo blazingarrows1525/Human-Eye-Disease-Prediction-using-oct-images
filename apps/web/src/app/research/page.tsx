@@ -36,8 +36,12 @@ const STEPS = [
     text: "Once as it is and once mirrored. A left eye is a mirror image of a right eye, so both readings should agree. The model uses their average.",
   },
   {
+    title: "Take it apart",
+    text: "A neural network called ConvNeXt, with 49 million adjustable numbers, works through the scan in four stages. The first finds edges and layers. By the last, only the areas that matter are left. These maps are real: six from each stage, made from this very scan.",
+  },
+  {
     title: "Weigh four answers",
-    text: "A neural network called ConvNeXt, with 49 million adjustable numbers, scores the scan for wet AMD, diabetic swelling, drusen and normal. The four scores always add up to 100%.",
+    text: "From the last maps it scores the scan for wet AMD, diabetic swelling, drusen and normal. The four scores always add up to 100%.",
   },
   {
     title: "Speak up, or hold back",

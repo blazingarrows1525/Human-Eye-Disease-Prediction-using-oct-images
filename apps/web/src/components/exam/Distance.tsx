@@ -15,7 +15,8 @@ const middle = (numbers: number[]) => [...numbers].sort((a, b) => a - b)[Math.fl
 
 interface DistanceProps {
   pixelsPerMm: number;
-  onDone: (millimeters: number) => void;
+  /** `watched` asks for the camera to keep an eye on the distance. */
+  onDone: (millimeters: number, watched: boolean) => void;
 }
 
 /**
@@ -29,6 +30,7 @@ export function Distance({ pixelsPerMm, onDone }: DistanceProps) {
   const [step, setStep] = useState<"brief" | "sweep" | "confirm">("brief");
   const [typed, setTyped] = useState("");
   const [measured, setMeasured] = useState(false);
+  const [watched, setWatched] = useState(false);
 
   if (step === "sweep") {
     return (
@@ -53,7 +55,7 @@ export function Distance({ pixelsPerMm, onDone }: DistanceProps) {
         className="grid w-full max-w-xl grid-cols-[minmax(0,1fr)] gap-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (known) onDone(10 * centimeters);
+          if (known) onDone(10 * centimeters, watched);
         }}
       >
         <h2 className="text-3xl leading-tight font-bold tracking-tight sm:text-4xl">
@@ -87,11 +89,18 @@ export function Distance({ pixelsPerMm, onDone }: DistanceProps) {
             {Math.ceil(distanceToTest(-0.1, pixelsPerMm) / 50) * 5} centimeters away and measure again.
           </p>
         )}
+        <label className="flex cursor-pointer items-start gap-4 bg-white p-5 text-lg">
+          <input type="checkbox" checked={watched} onChange={(event) => setWatched(event.target.checked)} className="mt-1 size-5 shrink-0 accent-iris" />
+          <span>
+            Let the camera watch my distance. Then the rings grow and shrink with you when you lean in or back, which makes the result more
+            accurate. Its picture never leaves this device.
+          </span>
+        </label>
         <div className="flex flex-wrap gap-3">
           <button type="submit" className="button bg-limbus text-white hover:bg-iris">
             Go on
           </button>
-          <button type="button" className="button bg-tear hover:bg-white" onClick={() => setStep("brief")}>
+          <button type="button" className="button bg-tear hover:brightness-94" onClick={() => setStep("brief")}>
             {measured ? "Measure again" : "Back"}
           </button>
         </div>
@@ -127,7 +136,7 @@ export function Distance({ pixelsPerMm, onDone }: DistanceProps) {
           )}
           <button
             type="button"
-            className={`button ${tooNarrow ? "bg-limbus text-white hover:bg-iris" : "bg-tear hover:bg-white"}`}
+            className={`button ${tooNarrow ? "bg-limbus text-white hover:bg-iris" : "bg-tear hover:brightness-94"}`}
             onClick={() => {
               setTyped("");
               setStep("confirm");
@@ -197,7 +206,7 @@ function Sweeps({ mm, onMeasured, onStop }: { mm: number; onMeasured: (distance:
           <button type="button" autoFocus className="button bg-limbus text-white hover:bg-iris" onClick={() => setMissed(false)}>
             Try again
           </button>
-          <button type="button" className="button bg-tear hover:bg-white" onClick={onStop}>
+          <button type="button" className="button bg-tear hover:brightness-94" onClick={onStop}>
             Type the distance instead
           </button>
         </div>

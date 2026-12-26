@@ -63,14 +63,14 @@ export function GridTest({ setup, onDone }: { setup: Setup; onDone: (answer: Gri
         <button
           type="button"
           onClick={() => finish(true)}
-          className={`button ${marks.size ? "bg-tear hover:bg-sclera" : "bg-limbus text-white hover:bg-iris"}`}
+          className={`button ${marks.size ? "bg-tear hover:brightness-94" : "bg-limbus text-white hover:bg-iris"}`}
         >
           All straight and whole
         </button>
         <button
           type="button"
           onClick={() => finish(false)}
-          className={`button ${marks.size ? "bg-limbus text-white hover:bg-iris" : "bg-tear hover:bg-sclera"}`}
+          className={`button ${marks.size ? "bg-limbus text-white hover:bg-iris" : "bg-tear hover:brightness-94"}`}
         >
           Some bend, blur or vanish
         </button>

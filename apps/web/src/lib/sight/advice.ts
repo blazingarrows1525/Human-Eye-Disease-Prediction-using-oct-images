@@ -1,5 +1,9 @@
+import { MANY_MISSED, type FieldAnswer } from "./field.ts";
+import type { Focus } from "./focus.ts";
 import type { Axis } from "./light.ts";
-import type { ColorAnswer } from "./plan.ts";
+import type { LinesAnswer } from "./lines.ts";
+import { judgeBent, type Finding } from "./plan.ts";
+import type { ReadingAnswer } from "./reading.ts";
 import type { Threshold } from "./threshold.ts";
 
 export interface GridAnswer {
@@ -8,28 +12,118 @@ export interface GridAnswer {
   marks: [number, number][];
 }
 
-export interface Results {
-  sharpRight?: Threshold;
-  sharpLeft?: Threshold;
-  contrast?: Threshold;
-  color?: Record<Axis, ColorAnswer>;
-  gridRight?: GridAnswer;
-  gridLeft?: GridAnswer;
+export interface DryAnswer {
+  /** How long they could go without blinking. */
+  seconds: number;
+  /** How many of the four usual complaints they have often. */
+  complaints: number;
 }
 
-export type Reason = "bent-lines" | "not-sharp" | "uneven" | "faint";
+/** What one eye did in each test it took. */
+export interface EyeResults {
+  near?: Threshold;
+  far?: Threshold;
+  pinhole?: Threshold;
+  /** What glasses would help, on top of anything worn during the test. */
+  focus?: Focus;
+  lines?: LinesAnswer;
+  field?: FieldAnswer;
+  bent?: Threshold;
+  grid?: GridAnswer;
+}
+
+export interface Results {
+  right: EyeResults;
+  left: EyeResults;
+  contrast?: Threshold;
+  color?: Record<Axis, Finding>;
+  reading?: ReadingAnswer;
+  dry?: DryAnswer;
+}
+
+export type Found = Partial<Results>;
+export const NOTHING: Results = { right: {}, left: {} };
+export const merge = (old: Results, found: Found): Results => ({
+  ...old,
+  ...found,
+  right: { ...old.right, ...found.right },
+  left: { ...old.left, ...found.left },
+});
+export const isEmpty = ({ right, left, ...both }: Results) => ![right, left, both].some((part) => Object.keys(part).length);
+
+export type Urgency = "now" | "soon" | "glasses" | "routine";
+export type Reason =
+  | "half-missing"
+  | "bent-lines"
+  | "gaps"
+  | "bent-circle"
+  | "not-sharp"
+  | "uneven"
+  | "faint"
+  | "weak-blue"
+  | "short-sighted"
+  | "pinhole-helps"
+  | "reading-glasses";
 
 /** Worse than 6/12, or 20/40, is where the World Health Organization starts to speak of impaired sight. */
 const IMPAIRED = 0.3;
 /** Below 1.5 on the chart doctors use for contrast (Pelli-Robson) points to impaired sight. */
 const FAINT = -1.5;
+/** A pinhole that wins this much, in logMAR, shows that focus is the problem and not the eye behind it. */
+export const PINHOLE_GAIN = 0.15;
+/** Dry eyes are likely below 12.4 seconds without a blink (Inomata and others, 2018). */
+export const SHORT_STARE = 12.4;
 
-export function advise(results: Results): { urgency: "now" | "soon" | "routine"; reasons: Reason[] } {
-  const { sharpRight: right, sharpLeft: left, contrast, gridRight, gridLeft } = results;
-  if (gridRight?.straight === false || gridLeft?.straight === false) return { urgency: "now", reasons: ["bent-lines"] };
+const URGENCY: Record<Reason, Urgency> = {
+  "half-missing": "now",
+  "bent-lines": "now",
+  gaps: "soon",
+  "bent-circle": "soon",
+  "not-sharp": "soon",
+  uneven: "soon",
+  faint: "soon",
+  "weak-blue": "soon",
+  "short-sighted": "glasses",
+  "pinhole-helps": "glasses",
+  "reading-glasses": "glasses",
+};
+
+export const pinholeHelps = ({ near, pinhole }: EyeResults) => Boolean(near && pinhole && near.value - pinhole.value >= PINHOLE_GAIN);
+
+/** The same half gone in both eyes comes from the brain, not from either eye. */
+function sameHalfMissing(right?: FieldAnswer, left?: FieldAnswer): boolean {
+  if (right?.trust !== "good" || left?.trust !== "good") return false;
+  return [1, -1].some((side) => [right, left].every(({ missed }) => {
+    const there = missed.filter(([x]) => side * x > 0).length;
+    return there >= 2 * MANY_MISSED - 1 && there >= 0.8 * missed.length;
+  }));
+}
+
+export function advise(results: Results): { urgency: Urgency; reasons: Reason[] } {
+  const eyes = [results.right, results.left];
   const reasons: Reason[] = [];
-  if ([right, left].some((eye) => eye && eye.value > IMPAIRED)) reasons.push("not-sharp");
-  if (right && left && (right.low > left.high || left.low > right.high)) reasons.push("uneven");
-  if (contrast && contrast.value > FAINT) reasons.push("faint");
-  return { urgency: reasons.length ? "soon" : "routine", reasons };
+  if (sameHalfMissing(results.right.field, results.left.field)) reasons.push("half-missing");
+  if (eyes.some(({ grid }) => grid?.straight === false)) reasons.push("bent-lines");
+  if (reasons.length) return { urgency: "now", reasons };
+
+  if (eyes.some(({ field }) => field?.trust === "good" && field.missed.length >= MANY_MISSED)) reasons.push("gaps");
+  if (eyes.some(({ bent }) => bent && judgeBent(bent) === "weak")) reasons.push("bent-circle");
+
+  const short = eyes.some(({ focus }) => focus?.distance === "short-sighted");
+  const helped = eyes.some(pinholeHelps);
+  /** Blur that the right glasses would take away. */
+  const explained = (eye: EyeResults) => eye.focus?.distance === "short-sighted" || pinholeHelps(eye);
+  const blurred = (eye: EyeResults) => !explained(eye) && [eye.near, eye.far].some((sight) => sight && sight.value > IMPAIRED);
+  if (eyes.some(blurred)) reasons.push("not-sharp");
+  const [right, left] = eyes.map(({ near }) => near);
+  if (right && left && !eyes.some(explained) && (right.low > left.high || left.low > right.high)) reasons.push("uneven");
+  if (results.contrast && results.contrast.value > FAINT) reasons.push("faint");
+  // Eye diseases dull blue before red and green, which are what people are born without (Simunovic, 2016).
+  if (results.color?.tritan === "weak") reasons.push("weak-blue");
+  if (short) reasons.push("short-sighted");
+  else if (helped) reasons.push("pinhole-helps");
+  if (eyes.some(({ focus }) => focus?.reading)) reasons.push("reading-glasses");
+
+  const urgency = (["soon", "glasses"] as const).find((level) => reasons.some((reason) => URGENCY[reason] === level)) ?? "routine";
+  return { urgency, reasons };
 }

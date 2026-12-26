@@ -10,9 +10,13 @@ const [INNER, OUTER] = [40, 49];
 /** The free space in the middle, as a share of the dial's width. */
 export const DIAL_ROOM = 0.72;
 
-function wedge(direction: number, choices: number): string {
+type Choices = 4 | 5 | 8;
+/** Five leaves out the bottom, for people who point with an arm. */
+const DIRECTIONS: Record<Choices, number[]> = { 4: [0, 2, 4, 6], 5: [0, 1, 2, 3, 4], 8: [0, 1, 2, 3, 4, 5, 6, 7] };
+
+function wedge(direction: number, choices: Choices): string {
   const middle = direction * 45;
-  const half = 180 / choices - 1.5;
+  const half = (choices === 4 ? 45 : 22.5) - 1.5;
   const at = (degrees: number, r: number) => {
     const angle = (degrees * Math.PI) / 180;
     return `${(r * Math.cos(angle)).toFixed(2)} ${(-r * Math.sin(angle)).toFixed(2)}`;
@@ -22,20 +26,22 @@ function wedge(direction: number, choices: number): string {
 
 interface DialProps {
   size: number;
-  choices: 4 | 8;
+  choices: Choices;
   /** Colors for the parts of the dial, at rest and when chosen. */
   tone: { rest: string; chosen: string };
+  /** The part somebody's arm points at, and how much of the wait is over, from 0 to 1. */
+  aim?: { direction: number; share: number } | null;
   onAnswer: (direction: number) => void;
   children: ReactNode;
 }
 
 /** The answer pad: tap the side the gap is on, or press that arrow key. Two arrows at once make a corner. */
-export function Dial({ size, choices, tone, onAnswer, children }: DialProps) {
+export function Dial({ size, choices, tone, aim, onAnswer, children }: DialProps) {
   const [chosen, setChosen] = useState<number | null>(null);
   const answer = useRef((_: number) => {});
   useEffect(() => {
     answer.current = (direction) => {
-      if (direction % (8 / choices)) return;
+      if (!DIRECTIONS[choices].includes(direction)) return;
       setChosen(direction);
       onAnswer(direction);
     };
@@ -77,7 +83,7 @@ export function Dial({ size, choices, tone, onAnswer, children }: DialProps) {
   return (
     <div className="relative grid touch-manipulation place-items-center select-none" style={{ width: size, height: size }}>
       <svg viewBox="-50 -50 100 100" className="absolute inset-0 h-full w-full">
-        {Array.from({ length: choices }, (_, i) => (i * 8) / choices).map((direction) => (
+        {DIRECTIONS[choices].map((direction) => (
           <path
             key={direction}
             d={wedge(direction, choices)}
@@ -94,6 +100,7 @@ export function Dial({ size, choices, tone, onAnswer, children }: DialProps) {
             className="cursor-pointer transition-[fill,filter] duration-150 outline-none hover:brightness-90 focus-visible:stroke-limbus focus-visible:stroke-[0.8]"
           />
         ))}
+        {aim && <path d={wedge(aim.direction, choices)} fill={tone.chosen} opacity={0.25 + 0.75 * aim.share} className="pointer-events-none" />}
       </svg>
       {children}
     </div>

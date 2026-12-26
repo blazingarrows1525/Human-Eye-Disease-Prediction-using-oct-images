@@ -16,7 +16,13 @@ sure it is, shows where it looked, and answers "not sure" when it isn't. Its web
 
 ![A screenshot of a scan goes through six steps: open it, find the retina, resize it, read it twice, score four answers, and check whether the answer can be trusted. It ends in "Drusen, 99% sure" or "Not sure".](docs/images/scan-journey.png)
 
-These are the real pictures and scores the code produced for this scan. The four answers are:
+These are the real pictures and scores the code produced for this scan. The website's
+[How it works](https://retinascope-ai.vercel.app/research) page follows the same scan through the model in 3D, with the maps the
+network really made of it:
+
+[![Four stacks of pictures, from 96 detailed maps of the scan to 768 tiny ones that only show which areas matter](docs/images/how-it-works.jpg)](https://retinascope-ai.vercel.app/research)
+
+The four answers are:
 
 | Answer | What it is |
 | :-- | :-- |
@@ -42,26 +48,42 @@ The website's Results page has every result, including the scans it missed. `GET
 
 ## Test your own eyes
 
-[![The eye test page: an out-of-focus eye chart, sharp only where a red trial lens passes over it](docs/images/eye-test.jpg)](https://retinascope-ai.vercel.app/eye-test)
+[![An optician's case with twelve round lenses. Each shows one of the tests and how many minutes it takes.](docs/images/eye-test.jpg)](https://retinascope-ai.vercel.app/eye-test)
 
-The [eye test](https://retinascope-ai.vercel.app/eye-test) takes about ten minutes, and nothing leaves the browser. First it
-measures the screen with a bank card, then how far away you sit with your
-[blind spot](https://pmc.ncbi.nlm.nih.gov/articles/PMC6976612/). Then come four tests:
+The [eye test](https://retinascope-ai.vercel.app/eye-test) has twelve tests. Take the 7-minute check, or pick what you want to
+know. First it measures the screen with a bank card, then how far away you sit with your
+[blind spot](https://pmc.ncbi.nlm.nih.gov/articles/PMC6976612/).
 
-| Test | What you do | What it measures |
+| Do I need glasses? | What you do | What you learn |
 | :-- | :-- | :-- |
-| **Sharpness** | Find the gap in shrinking rings, 30 per eye | Each eye on the eye-chart scale, such as 20/20 or 6/6 |
-| **Contrast** | Find the gap in fading rings, 24 in all | The faintest gray you can tell apart |
-| **Color** | Find a tinted ring among gray dots, 12 for each kind of cone | Weak red, green or blue vision |
-| **Center of sight** | Say whether the lines of a grid bend or vanish, and draw over the spots | Signs of wet AMD or swelling |
+| **Sharpness** | Find the gap in shrinking rings | Each eye on the eye-chart scale, such as 20/20 or 6/6 |
+| **Far sight** | The same from 3 meters away. Point with your arm, and the camera reads your answer | Whether you're short-sighted |
+| **Glasses power** | Look from several distances, with a sheet of paper as the ruler | Roughly which lenses you need |
+| **Line check** | Say which line in a fan looks darkest | Signs of astigmatism |
+| **Reading** | Read sentences that get smaller | Your reading speed and the smallest print you manage |
+| **Pinhole** | Look again through a tiny hole in a card | Whether glasses can fix your blur |
 
-After every answer, the first three tests work out which ring would tell them most and show that one next.
+| Are my eyes healthy? | What you do | What you learn |
+| :-- | :-- | :-- |
+| **Contrast** | Find the gap in fading rings | The faintest gray you can tell apart |
+| **Color** | Find a tinted ring among gray dots | Weak red, green or blue vision |
+| **Center of sight** | Say whether the lines of a grid bend or vanish | Signs of wet AMD or swelling |
+| **Side vision** | Click where dots flash | Gaps such as glaucoma leaves |
+| **Bent circle** | Find the circle that isn't quite round | Early trouble in the macula |
+| **Dry eyes** | Hold off blinking | Whether your tears dry up too soon |
 
-**How far to trust it.** On simulated people whose true sight is known, 95 in 100 sharpness results land within one and a half
-chart lines. Real people are harder to measure. A different web test, compared with eye doctors' own results on
-[120 patients](https://doi.org/10.1038/s41433-021-01760-2), agreed to within about two lines, so expect that at best. This one
-has not been compared with a clinic. It can't look inside the eye, and a
-[grid misses about one in three cases](https://pubmed.ncbi.nlm.nih.gov/36795396/) of wet AMD, so it doesn't replace an eye exam.
+The report sums it up in one line, such as "You probably need glasses" or "Book an eye exam", and says where exams are cheap or free.
+
+**How far to trust it.** Every test was checked on simulated people whose true sight is known. There, 95 in 100 sharpness
+results land within one and a half chart lines, and the glasses estimate is off by about 0.3 diopters. Real people are harder
+to measure. A different web test, compared with eye doctors' own results on
+[120 patients](https://doi.org/10.1038/s41433-021-01760-2), agreed to within about two lines, and a phone app that estimates
+glasses the same way was off by [0.65 diopters](https://doi.org/10.1167/tvst.11.2.40). These tests have not been compared with a
+clinic. They can't look inside the eye, and a [grid misses about one in three cases](https://pubmed.ncbi.nlm.nih.gov/36795396/)
+of wet AMD, so they don't replace an eye exam. The page names the study behind each test.
+
+**What stays private.** All of it. The camera is off until you turn it on, its picture is read in your browser and never sent
+anywhere, and results are only kept if you ask, on your own device.
 
 The website's Conditions page has the retina itself, as a 3D block you can turn, pull apart and switch from healthy to each disease:
 
@@ -78,7 +100,7 @@ The website's Conditions page has the retina itself, as a 3D block you can turn,
 
 | Address | What it does |
 | :-- | :-- |
-| `POST /v1/analyze` | Reads a scan: scores, "not sure" flag and heat map |
+| `POST /v1/analyze` | Reads a scan: scores, "not sure" flag, the part it read and heat map |
 | `POST /v1/inspect` | Checks a picture without running the model |
 | `POST /v1/report/pdf` | Makes the PDF report |
 | `GET /v1/benchmarks` | Every test result |
@@ -119,7 +141,8 @@ Open http://localhost:3000. The API's own reference is at http://localhost:8000/
 curl -F "file=@scan.png" http://localhost:8000/v1/analyze
 ```
 
-The reply holds the four scores, a "not sure" flag (`ood.is_ood`) and a heat map. Scans are read in memory and never stored.
+The reply holds the four scores, a "not sure" flag (`ood.is_ood`), the part of the picture it read (`crop`) and a heat map.
+Scans are read in memory and never stored.
 
 ## Check your changes
 
@@ -161,6 +184,8 @@ legacy/                   the first prototype, from 2025
   used for testing only, and its scans are not republished here.
 - The diagrams show a scan from Kermany et al., cropped, mirrored and colored. To edit a diagram, open its `.drawio` file from
   `docs/images` in [draw.io](https://app.diagrams.net) and export it as PNG again.
+- The eye test's camera follows eyes and arms with Google's [MediaPipe](https://ai.google.dev/edge/mediapipe) and two of its
+  models (Apache License 2.0), served from this website. The 3D scenes use [three.js](https://threejs.org) (MIT).
 - Photographs: the website's footer names each photographer and license.
 
 The code is under the [MIT License](LICENSE).

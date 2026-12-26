@@ -5,6 +5,7 @@ import { useState } from "react";
 import { makeReport, ReaderError, type Reading } from "@/lib/api";
 import { CLASS_NAMES, getConditionByCode, inSentence, percent } from "@/lib/content";
 import type { OpenScan } from "./ScanProvider";
+import { WhatItRead } from "./WhatItRead";
 
 const REPORT_NAMES: Record<string, string> = {
   CNV: "Wet AMD (CNV)",
@@ -65,6 +66,8 @@ export function Answer({ scan, reading }: { scan: OpenScan; reading: Reading }) 
           </div>
         ))}
       </dl>
+
+      {reading.crop && <WhatItRead scan={scan} crop={reading.crop} />}
 
       {!ood.is_ood && condition && (
         <div className="mt-8">

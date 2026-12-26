@@ -6,6 +6,10 @@ import { Pin } from "@/components/scan/Pin";
 import { startScene } from "./startScene";
 import { ease, onSlice, project, type Point, type View } from "./timeline";
 
+/** The iris at 32 pixels, sent along with the page, so there is an eye to look at from the very first moment. */
+const BLURRED_IRIS =
+  "url(data:image/webp;base64,UklGRoYBAABXRUJQVlA4IHoBAABQCACdASogACAAPlEkj0WjoiEUBAA4BQSzAFYZQeanapwIMBtnZpprjL5nfgV+f+SErf9MuqLFLcnNpS2noLZLm/kX4k+ewPtuAAAA/v/xXWeq4xbFMC+/U3CfI+j8G0+4Vg8q+5LJrToDD7FtQrZT2VnHxE6Xf5fEeY7yCEfzgHH9saNK6UxDnpxFfKMbFC3byq62lsg9q5WjzO01iVv7VGcGDXh2vDrlpjsWT1N/8AAMitX3FvjWmuTyavXRxirqgqKazQuU2ZK5W1uDL5qSMov2JiKM7PRTpC1azL4ZDYhPHTRsTM//olL5grhxm5RZesJ5VWeUDmUMRs/c2eXhbRbmzsq7r2LyA/DKXiD8fCt7eQST7tphkXL4XuPXS1kOyHv5U9zo5778V+fMLR3ZuLLAhu7GzFg//J69zSotbco6Med5XM4GmdpeJu8Plj96MZ+sAS2gyU8cdVUhoj4rR9butrfN+LJOBJwirLVLhyiA9qkVQtPCQAA=)";
+
 interface Beat {
   title: string;
   /** What to do. Left out of the version without motion, which has no light to move. */
@@ -86,7 +90,6 @@ function supportsScene(): boolean {
 export function Journey() {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const poster = useRef<HTMLImageElement>(null);
   const hero = useRef<HTMLDivElement>(null);
   const beats = useRef<(HTMLDivElement | null)[]>([]);
   const labels = useRef<(HTMLDivElement | null)[]>([]);
@@ -102,7 +105,7 @@ export function Journey() {
       return Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - window.innerHeight)));
     }
     function onFrame(view: View, aspect: number, light: readonly [number, number], p: number) {
-      show(poster.current, 0);
+      if (canvas.current) canvas.current.style.opacity = "1";
       show(hero.current, 1 - ease(0.03, 0.08, p));
       BEATS.forEach((beat, i) => show(beats.current[i], presence(beat.span, p)));
       LABELS.forEach((label, i) => {
@@ -121,13 +124,15 @@ export function Journey() {
     <section ref={root} className={`relative bg-pupil text-white ${live ? "h-[640vh]" : ""}`} aria-label="From the eye to the scan">
       <div className="sticky top-0 h-svh overflow-hidden [container-type:size]">
         <img
-          ref={poster}
           src="/eye/iris-1024.webp"
           alt=""
           fetchPriority="high"
-          className="absolute top-[32%] left-[56%] h-auto w-[130cqw] max-w-none -translate-x-1/2 -translate-y-1/2 lg:top-1/2 lg:left-[71%] lg:w-[104cqh]"
+          className="absolute top-[32%] left-[56%] h-auto w-[130cqw] max-w-none -translate-x-1/2 -translate-y-1/2 lg:top-1/2 lg:left-[71%] lg:w-[104cqh] rounded-full bg-cover"
+          width={1024}
+          height={1024}
+          style={{ backgroundImage: BLURRED_IRIS }}
         />
-        {live && <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />}
+        {live && <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" />}
 
         <div
           ref={hero}
