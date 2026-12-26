@@ -1,4 +1,4 @@
-import { DOTS, fromLight, reach, shade, type Axis } from "./light.ts";
+import { DOTS, fromLight, reach, shade, toLight, type Axis } from "./light.ts";
 
 type Roll = () => number;
 
@@ -50,6 +50,41 @@ export function drawRing({ gap, direction, background, ink, roll }: Ring): { pix
     const x = (i % size) + 0.5 - size / 2;
     const y = size / 2 - Math.floor(i / size) - 0.5;
     const code = dither(fromLight(background + (ink - background) * covered(x, y)) + 1e-9, roll);
+    pixels.fill(code, 4 * i, 4 * i + 3);
+    pixels[4 * i + 3] = 255;
+  }
+  return { pixels, size };
+}
+
+/** The gray around a circle is a whole step of the screen, so that it meets the page without an edge. */
+export const CIRCLE = { gray: 142, contrast: 0.85, waves: 8 };
+
+interface Circle {
+  /** All in pixels, and none has to be whole. `bend` is how far the line swings in and out. */
+  radius: number;
+  bend: number;
+  thickness: number;
+  /** Turns the waves, in radians. */
+  turn: number;
+  roll: Roll;
+}
+
+/**
+ * A soft circle whose line swings in and out eight times around. The eye notices swings many times smaller than a
+ * pixel, so every pixel gets its exact share of light. Dark edges make up for the bright line: a bent circle is no
+ * brighter than a round one, and only its shape can give it away.
+ */
+export function drawCircle({ radius, bend, thickness, turn, roll }: Circle): { pixels: Uint8ClampedArray<ArrayBuffer>; size: number } {
+  const size = 2 * Math.ceil(radius + Math.abs(bend) + 4 * thickness);
+  const background = toLight(CIRCLE.gray);
+  const pixels = new Uint8ClampedArray(4 * size * size);
+  for (let i = 0; i < size * size; i++) {
+    const x = (i % size) + 0.5 - size / 2;
+    const y = size / 2 - Math.floor(i / size) - 0.5;
+    const line = radius + bend * Math.cos(CIRCLE.waves * Math.atan2(y, x) + turn);
+    const off = ((Math.hypot(x, y) - line) / thickness) ** 2;
+    const light = background * (1 + CIRCLE.contrast * (1 - 4 * off + (4 / 3) * off * off) * Math.exp(-off));
+    const code = dither(fromLight(light) + 1e-9, roll);
     pixels.fill(code, 4 * i, 4 * i + 3);
     pixels[4 * i + 3] = 255;
   }

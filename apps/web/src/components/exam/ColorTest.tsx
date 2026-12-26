@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { makePlate } from "@/lib/sight/draw";
 import type { Axis } from "@/lib/sight/light";
-import { AXES, colorSearch, judgeColor, type ColorAnswer } from "@/lib/sight/plan";
+import { AXES, colorSearch, judgeColor, type Finding } from "@/lib/sight/plan";
 import { degreesToMm, type Setup } from "@/lib/sight/screen";
 import { startSearch } from "@/lib/sight/threshold";
 import { Dial, DIAL_ROOM } from "./Dial";
@@ -15,7 +15,7 @@ import { useViewport } from "./useViewport";
 /** The ring then has a gap of 1.4 degrees, much like the test this one follows. */
 const PLATE_DEGREES = 9;
 
-export function ColorTest({ setup, onDone }: { setup: Setup; onDone: (answer: Record<Axis, ColorAnswer>) => void }) {
+export function ColorTest({ setup, onDone }: { setup: Setup; onDone: (answer: Record<Axis, Finding>) => void }) {
   const viewport = useViewport();
   const size = dialSize(viewport);
   const [searches] = useState(() => AXES.map((axis) => ({ axis, search: startSearch(colorSearch(axis)) })));
@@ -41,7 +41,7 @@ export function ColorTest({ setup, onDone }: { setup: Setup; onDone: (answer: Re
     pause.current = setTimeout(() => {
       if (searches.every(({ search }) => search.done())) {
         const answers = searches.map(({ axis, search }) => [axis, judgeColor(axis, search.result())]);
-        return onDone(Object.fromEntries(answers) as Record<Axis, ColorAnswer>);
+        return onDone(Object.fromEntries(answers) as Record<Axis, Finding>);
       }
       setTrial(pick());
       setPaused(false);

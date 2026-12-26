@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Eye } from "./Exam";
+import type { Eye } from "./tests";
 
 interface BriefProps {
   title: string;
@@ -7,26 +7,32 @@ interface BriefProps {
   children: ReactNode;
   /** For dark backgrounds. */
   dark?: boolean;
+  /** What to do instead of the plain start button. */
+  actions?: ReactNode;
   onStart: () => void;
 }
 
 /** What to do next, in one screen, before each test. */
-export function Brief({ title, picture, children, dark, onStart }: BriefProps) {
+export function Brief({ title, picture, children, dark, actions, onStart }: BriefProps) {
   return (
     <div className="grid w-full max-w-5xl items-center gap-x-16 gap-y-8 beside:grid-cols-2">
       <div className="grid justify-items-center">{picture}</div>
       <div>
         <h2 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">{title}</h2>
         <div className="mt-5 grid max-w-[46ch] gap-3 text-lg">{children}</div>
-        <button
-          type="button"
-          autoFocus
-          data-main
-          onClick={onStart}
-          className={`button mt-7 ${dark ? "bg-white text-limbus hover:bg-tear" : "bg-limbus text-white hover:bg-iris"}`}
-        >
-          Start
-        </button>
+        <div className="mt-7 flex flex-wrap gap-3">
+          {actions ?? (
+            <button
+              type="button"
+              autoFocus
+              data-main
+              onClick={onStart}
+              className={`button ${dark ? "bg-white text-limbus hover:bg-tear" : "bg-limbus text-white hover:bg-iris"}`}
+            >
+              Start
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
