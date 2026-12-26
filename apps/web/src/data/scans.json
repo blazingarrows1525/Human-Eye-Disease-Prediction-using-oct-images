@@ -397,6 +397,33 @@
    512,
    256
   ],
+  "maps": "/scans/step-maps.webp",
+  "stages": [
+   {
+    "maps": 96,
+    "shown": 6,
+    "width": 128,
+    "height": 64
+   },
+   {
+    "maps": 192,
+    "shown": 6,
+    "width": 64,
+    "height": 32
+   },
+   {
+    "maps": 384,
+    "shown": 6,
+    "width": 32,
+    "height": 16
+   },
+   {
+    "maps": 768,
+    "shown": 6,
+    "width": 16,
+    "height": 8
+   }
+  ],
   "probabilities": {
    "CNV": 0.00888,
    "DME": 0.00189,

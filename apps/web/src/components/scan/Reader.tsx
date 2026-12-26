@@ -77,7 +77,7 @@ function LightTable({ scan, reading, heat }: { scan: OpenScan; reading: boolean;
   const [undisplayable, setUndisplayable] = useState(false);
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-5">
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 perspective-[70rem]">
       {undisplayable && !heat ? (
         <p className="max-w-[44ch] text-center text-lg">
           Your browser can’t show this file type, but the reader can. The scan will appear with the answer.

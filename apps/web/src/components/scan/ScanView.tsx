@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 const ZOOM = 2.6;
 const STEP = 0.04;
@@ -87,7 +87,7 @@ export function ScanView({
       onPointerLeave={() => setLens(null)}
       onBlur={() => setLens(null)}
       onKeyDown={nudge}
-      className={`relative cursor-crosshair touch-pan-y outline-offset-8 [container-type:inline-size] ${className}`}
+      className={`relative cursor-crosshair touch-pan-y outline-offset-8 transition-transform duration-1000 ease-[cubic-bezier(0.3,0,0.1,1)] transform-3d ${reading ? "scale-82 rotate-x-[14deg] rotate-y-[-26deg]" : ""} ${className}`}
       style={{ width: `min(100%, calc(var(--scan-height, 60svh) * ${aspect}))` }}
     >
       <img
@@ -104,11 +104,14 @@ export function ScanView({
           src={heat}
           alt=""
           draggable={false}
-          className="absolute inset-0 h-full w-full transition-opacity duration-500 select-none"
+          className="heat-in absolute inset-0 h-full w-full transition-opacity duration-500 select-none"
           style={{ opacity: heatAmount }}
         />
       )}
       {reading && <span className="scan-beam" />}
+      {reading && [1, 2, 3].map((depth) => (
+        <img key={depth} src={src} alt="" className="scan-echo absolute inset-0 h-full w-full" style={{ "--depth": depth } as CSSProperties} />
+      ))}
       {children}
       {lens && !reading && (
         <span

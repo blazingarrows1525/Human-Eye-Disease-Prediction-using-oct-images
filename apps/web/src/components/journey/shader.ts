@@ -15,7 +15,7 @@ export const FRAGMENT = `#version 300 es
 precision highp float;
 
 uniform vec2 uRes, uLight, uCentre, uGaze;
-uniform float uTime, uFocus, uEyeOn, uZoom, uPupil;
+uniform float uTime, uEyeOn, uZoom, uPupil;
 uniform float uRetinaOn, uElevation, uDistance, uLookY, uAmbient, uSpot, uSweep, uSweepOn, uRise, uFloor;
 uniform sampler2D uIris, uFundus, uSlice;
 out vec4 fragment;
@@ -63,7 +63,6 @@ vec3 eye(vec2 px) {
   vec3 rd = normalize(vec3((px - uCentre) / uZoom, 0) - camera) * turn;
   vec3 lamp = vec3((uLight - uCentre) / uZoom, 1.5) * turn;
   float lod = max(0.0, log2(float(textureSize(uIris, 0).x) / (uZoom * uRes.y)) - 0.35);
-  float blur = (1.0 - uFocus) * 5.5;
 
   vec3 centre = vec3(0, 0, CHAMBER - CORNEA);
   vec3 oc = ro - centre;
@@ -74,12 +73,12 @@ vec3 eye(vec2 px) {
     vec3 n = (pos - centre) / CORNEA;
     vec3 bent = refract(rd, n, 1.0 / 1.336);
     vec3 hit = pos - bent * (pos.z / bent.z);
-    hit += bent / bent.z * 0.07 * fibre(hit.xy, lod + 1.5 + blur);
+    hit += bent / bent.z * 0.07 * fibre(hit.xy, lod + 1.5);
     float r = length(hit.xy);
 
     const float e = 0.007;
-    vec2 slope = vec2(fibre(hit.xy + vec2(e, 0), lod + 0.5 + blur) - fibre(hit.xy - vec2(e, 0), lod + 0.5 + blur),
-                      fibre(hit.xy + vec2(0, e), lod + 0.5 + blur) - fibre(hit.xy - vec2(0, e), lod + 0.5 + blur));
+    vec2 slope = vec2(fibre(hit.xy + vec2(e, 0), lod + 0.5) - fibre(hit.xy - vec2(e, 0), lod + 0.5),
+                      fibre(hit.xy + vec2(0, e), lod + 0.5) - fibre(hit.xy - vec2(0, e), lod + 0.5));
     vec3 bumps = normalize(vec3(-slope * 2.4, 1.0));
     vec3 toLamp = lamp - vec3(hit.xy, 0);
     float d2 = dot(toLamp, toLamp);
@@ -88,17 +87,17 @@ vec3 eye(vec2 px) {
     float focusLight = pow(max(dot(hit.xy / max(r, 1e-3), away), 0.0), 2.0)
       * smoothstep(0.45, 0.92, r) * smoothstep(0.1, 1.1, length(lamp.xy));
 
-    vec3 iris = linear(textureLod(uIris, irisUv(hit.xy), lod + blur).rgb);
+    vec3 iris = linear(textureLod(uIris, irisUv(hit.xy), lod).rgb);
     vec3 col = iris * (0.34 + 1.35 * lit + 1.1 * focusLight);
     col *= mix(vec3(1), vec3(0.03, 0.05, 0.06), smoothstep(0.78, 1.0, r));
-    col *= smoothstep(uPupil - 0.004, uPupil + 0.055 + 0.03 * blur, r);
+    col *= smoothstep(uPupil - 0.004, uPupil + 0.055, r);
 
     vec3 wet = normalize(n + 0.004 * (vec3(noise(pos.xy * 9.0 + uTime * 0.15), noise(pos.yx * 11.0 - uTime * 0.12), 0.5) - 0.5));
     vec3 mirrored = turn * reflect(rd, wet);
     float fresnel = 0.025 + 0.975 * pow(1.0 - max(dot(-rd, wet), 0.0), 5.0);
     float glint = max(dot(mirrored, normalize(vec3((uLight - uCentre) / uZoom, 1.5) - turn * pos)), 0.0);
-    col += vec3(0.80, 0.92, 1.0) * windowLight(mirrored) * fresnel * 17.0 * uFocus;
-    col += vec3(1.0, 0.97, 0.90) * (1.6 * smoothstep(0.9968, 0.9986, glint) + 0.05 * pow(glint, 70.0)) * uFocus;
+    col += vec3(0.80, 0.92, 1.0) * windowLight(mirrored) * fresnel * 17.0;
+    col += vec3(1.0, 0.97, 0.90) * (1.6 * smoothstep(0.9968, 0.9986, glint) + 0.05 * pow(glint, 70.0));
     return col;
   }
 
