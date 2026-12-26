@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { levelOfPrint, printSize, SENTENCES, summarize, wordsPerMinute } from "./reading.ts";
+import { dice } from "./simulate.ts";
+import { levelOfPrint, printSize, SENTENCES, sentencesFor, summarize, wordsPerMinute } from "./reading.ts";
 
 test("every sentence is about as long, and its check word is really in it", () => {
   for (const { text, word, others } of SENTENCES) {
@@ -42,4 +43,11 @@ test("doesn't believe speeds that nobody reaches out loud", () => {
   const line = (level: number, speed: number) => ({ level, speed, read: true });
   assert.deepEqual(summarize([line(0.9, 190), line(0.8, 1900), line(0.7, 210), line(0.6, 200)]), { smallest: 0.6, speed: 200, comfortable: 0.6 });
   assert.deepEqual(summarize([line(0.9, 1900), line(0.8, 1500)]), { smallest: 0.8, speed: null, comfortable: null });
+});
+
+test("each eye reads its own sentences, so the second can't remember them", () => {
+  const roll = dice(51);
+  const [right, left] = [sentencesFor("right", roll), sentencesFor("left", roll)];
+  assert.ok(right.length >= 12 && left.length >= 12);
+  assert.equal(new Set([...right, ...left].map(({ text }) => text)).size, right.length + left.length);
 });
