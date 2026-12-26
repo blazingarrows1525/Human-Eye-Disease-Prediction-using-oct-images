@@ -1,3 +1,4 @@
+import { EyeTest } from "@/components/home/EyeTest";
 import { Misses } from "@/components/home/Misses";
 import { ReadYours } from "@/components/home/ReadYours";
 import { SpotIt } from "@/components/home/SpotIt";
@@ -10,6 +11,7 @@ export default function HomePage() {
       <Journey />
       <SpotIt />
       <Sight />
+      <EyeTest />
       <Misses />
       <ReadYours />
     </>

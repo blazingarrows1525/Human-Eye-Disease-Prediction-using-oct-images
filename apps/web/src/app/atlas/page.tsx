@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageTitle } from "@/components/layout/PageTitle";
+import { RetinaBlock } from "@/components/retina/RetinaBlock";
 import { PinnedScan } from "@/components/scan/PinnedScan";
 import { CLASS_NAMES, CONDITIONS, percent, type ClinicalCondition } from "@/lib/content";
 import { ANSWERS, FINDINGS, TESTS } from "@/lib/results";
@@ -76,6 +77,7 @@ export default function ConditionsPage() {
         Eight things a scan of the macula can show. The scans are real, the diagnoses come from the collections they belong to, and
         the notes pinned on them are ours.
       </PageTitle>
+      <RetinaBlock />
       <nav aria-label="Conditions on this page" className="grid gap-12 bg-pupil px-6 py-12 text-white sm:px-10 lg:px-14">
         <Jump title="The model can name" conditions={named} />
         <Jump title="It was never taught" conditions={unnamed} />

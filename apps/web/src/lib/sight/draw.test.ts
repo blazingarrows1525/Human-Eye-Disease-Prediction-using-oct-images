@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { drawRing, makePlate } from "./draw.ts";
+import { toLight } from "./light.ts";
+
+let seed = 9;
+const roll = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const WHITE = { background: 1, ink: 0 };
+
+/** Average light of the pixels for which `where` holds, given their distance from the middle. */
+function light(pixels: Uint8ClampedArray, size: number, where: (x: number, y: number) => boolean) {
+  let [sum, count] = [0, 0];
+  for (let i = 0; i < size * size; i++) {
+    const [x, y] = [(i % size) + 0.5 - size / 2, size / 2 - Math.floor(i / size) - 0.5];
+    if (!where(x, y)) continue;
+    sum += toLight(pixels[4 * i]);
+    count++;
+  }
+  return sum / count;
+}
+
+test("the gap opens in the direction asked for, counted from the right and turning left", () => {
+  const gap = 10;
+  for (let direction = 0; direction < 8; direction++) {
+    const { pixels, size } = drawRing({ gap, direction, ...WHITE, roll });
+    const at = (turn: number) => {
+      const angle = ((direction + turn) * Math.PI) / 4;
+      return light(pixels, size, (x, y) => Math.hypot(x - 20 * Math.cos(angle), y - 20 * Math.sin(angle)) < 3);
+    };
+    assert.equal(at(0), 1, `open at ${direction}`);
+    for (let turn = 1; turn < 8; turn++) assert.equal(at(turn), 0, `closed at ${direction} + ${turn}`);
+  }
+});
+
+test("a ring only a few pixels wide still holds the right amount of ink", () => {
+  // Ring area less the gap, in units of one gap squared: 4 pi minus the slot.
+  for (const gap of [1, 1.3, 2.6]) {
+    let ink = 0;
+    for (let i = 0; i < 40; i++) {
+      const { pixels, size } = drawRing({ gap, direction: i % 8, ...WHITE, roll });
+      ink += (1 - light(pixels, size, () => true)) * size * size;
+    }
+    const expected = (4 * Math.PI - 1.02) * gap * gap;
+    assert.ok(Math.abs(ink / 40 / expected - 1) < 0.03, `gap ${gap}: ${(ink / 40 / expected).toFixed(3)}`);
+  }
+});
+
+test("shows contrasts far finer than one step of the screen", () => {
+  const background = toLight(188);
+  for (const contrast of [0.004, 0.01, 0.05]) {
+    const { pixels, size } = drawRing({ gap: 60, direction: 0, background, ink: background * (1 - contrast), roll });
+    const ring = light(pixels, size, (x, y) => x < 0 && Math.abs(Math.hypot(x, y) - 120) < 25);
+    const outside = light(pixels, size, (x, y) => Math.hypot(x, y) < 80);
+    assert.ok(Math.abs(outside - background) < 1e-9, "the background is even");
+    assert.ok(Math.abs(1 - ring / outside - contrast) < 0.0006, `${contrast}: ${(1 - ring / outside).toFixed(4)}`);
+  }
+});
+
+test("only the ring of a color plate is tinted, and no dots overlap", () => {
+  const dots = makePlate({ axis: "protan", step: 0.05, direction: 2, roll });
+  assert.ok(dots.length > 500, `${dots.length} dots`);
+  const tinted = dots.filter((dot) => dot.inRing);
+  assert.ok(tinted.length > 100);
+  assert.equal(tinted.filter((dot) => dot.y > 0 && Math.abs(dot.x) < 0.07).length, 0, "the gap is at the top");
+  const redness = (dot: (typeof dots)[number]) => toLight(dot.rgb[0]) / (toLight(dot.rgb[0]) + toLight(dot.rgb[1]) + toLight(dot.rgb[2]));
+  const mean = (list: typeof dots) => list.reduce((sum, dot) => sum + redness(dot), 0) / list.length;
+  assert.ok(Math.abs(mean(tinted) - mean(dots.filter((dot) => !dot.inRing))) > 0.05);
+  dots.forEach((a, i) =>
+    dots.slice(0, i).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.radius + b.radius, "dots overlap")),
+  );
+});
