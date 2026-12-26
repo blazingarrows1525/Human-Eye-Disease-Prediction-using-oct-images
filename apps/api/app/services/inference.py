@@ -359,6 +359,7 @@ class InferenceEngine:
                 "entropy": round(entropy, 4),
                 "mahalanobis_distance": None,
             },
+            "crop": [round(v / full, 4) for v, full in zip(roi_box, (*image.size, *image.size), strict=True)],
             "gradcam_overlay_data_url": gradcam_data_url,
             "inference_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }

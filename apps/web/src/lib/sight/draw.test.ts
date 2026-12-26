@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { drawRing, makePlate } from "./draw.ts";
+import { drawCircle, drawRing, makePlate } from "./draw.ts";
 import { toLight } from "./light.ts";
+import { dice } from "./simulate.ts";
 
 let seed = 9;
 const roll = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -68,4 +69,40 @@ test("only the ring of a color plate is tinted, and no dots overlap", () => {
   dots.forEach((a, i) =>
     dots.slice(0, i).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.radius + b.radius, "dots overlap")),
   );
+});
+
+/** Where the middle of the contour lies in one direction, from the light along that direction. */
+function contourAt(pixels: Uint8ClampedArray, size: number, angle: number, radius: number) {
+  let [sum, weights] = [0, 0];
+  for (let r = radius - 6; r <= radius + 6; r += 0.25) {
+    const [x, y] = [size / 2 + r * Math.cos(angle), size / 2 - r * Math.sin(angle)];
+    const extra = Math.max(0, toLight(pixels[4 * (Math.floor(y) * size + Math.floor(x))]) - 0.27);
+    sum += extra * r;
+    weights += extra;
+  }
+  return sum / weights;
+}
+
+test("bends a circle by a fraction of a pixel, eight times around", () => {
+  const roll = dice(8);
+  const draw = (bend: number) => drawCircle({ radius: 60, bend, thickness: 5, turn: 0, roll });
+  const around = (picture: { pixels: Uint8ClampedArray; size: number }, first: number) => {
+    const angles = Array.from({ length: 8 }, (_, i) => first + (i * Math.PI) / 4);
+    return angles.reduce((sum, angle) => sum + contourAt(picture.pixels, picture.size, angle, 60), 0) / 8;
+  };
+  const bent = draw(0.8);
+  const swing = around(bent, 0) - around(bent, Math.PI / 8);
+  assert.ok(Math.abs(swing - 1.6) < 0.35, `swings by ${swing.toFixed(2)} pixels`);
+  const round = draw(0);
+  assert.ok(Math.abs(around(round, 0) - around(round, Math.PI / 8)) < 0.3);
+});
+
+test("a bent circle is no brighter than a round one", () => {
+  const light = (bend: number) => {
+    const { pixels } = drawCircle({ radius: 60, bend, thickness: 5, turn: 1, roll: dice(9) });
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) sum += toLight(pixels[i]);
+    return sum / (pixels.length / 4);
+  };
+  assert.ok(Math.abs(light(3) / light(0) - 1) < 0.004, `${light(3)} against ${light(0)}`);
 });

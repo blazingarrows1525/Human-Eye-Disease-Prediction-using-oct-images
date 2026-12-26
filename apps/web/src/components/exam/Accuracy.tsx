@@ -18,13 +18,38 @@ const up = (level: number) => SIZE - (SIZE * (level - LOW)) / (HIGH - LOW);
 const HOW: { what: string; how: string; source: { name: string; href: string } }[] = [
   {
     what: "Your distance",
-    how: "Everybody’s blind spot sits at nearly the same angle, so the place where a dot vanishes gives your distance away. In the study that introduced this, it was off by 3 centimeters on average.",
+    how: "Everybody’s blind spot sits at nearly the same angle, so the place where a dot vanishes gives your distance away. In the study that introduced this, it was off by 3 centimeters on average. If you turn on the camera, it follows you from there: your eyes look farther apart when you lean in, and the rings resize to match.",
     source: { name: "Li and others, 2020", href: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6976612/" },
   },
   {
     what: "Sharpness",
     how: `${SHARPNESS.trials} rings per eye, each drawn pixel by pixel. After every answer the test works out which size would tell it most, and shows that one next.`,
     source: { name: "Bach, 2024", href: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11868300/" },
+  },
+  {
+    what: "Far sight",
+    how: "The same rings from two or three meters away, one eye at a time. The camera finds your shoulder and wrist and reads which way you point. Seeing badly from afar is a good sign of short sight. Long sight stays hidden, because your eye can focus harder to make up for it.",
+    source: { name: "Kleinstein and others, 2021", href: "https://doi.org/10.1097/OPX.0000000000001630" },
+  },
+  {
+    what: "Glasses power",
+    how: "A short-sighted eye sees sharply up to a certain distance and no farther. If yours ends at 50 centimeters, you need about −2.00. A phone app that works this way was tried on 201 eyes and was off by 0.65 on average, while lenses come in steps of 0.25. It’s a hint of what to expect, not a prescription.",
+    source: { name: "Luo and others, 2022", href: "https://doi.org/10.1167/tvst.11.2.40" },
+  },
+  {
+    what: "Line check",
+    how: "Opticians have used a fan of lines since the 19th century. On a phone, in a study of 460 eyes, two out of three directions came out within 15 degrees of the optometrist’s. You see the fan three times, turned differently, and the result only counts if the dark lines point the same way every time.",
+    source: { name: "Su and others, 2025", href: "https://doi.org/10.3389/fbioe.2025.1678800" },
+  },
+  {
+    what: "Reading",
+    how: "The print is sized for the distance you sit at, and the clock runs while you read. A web test of this kind matched the version used in clinics in 100 people, some of them with low vision.",
+    source: { name: "Labiris and others, 2021", href: "https://doi.org/10.2147/OPTH.S314943" },
+  },
+  {
+    what: "Pinhole",
+    how: "A tiny hole lets only a thin beam into your eye, so blur that glasses could fix gets smaller. A review of sight checks for older people warns that the result can mislead, so it only adds to what the sharpness test says.",
+    source: { name: "Jessa and others, 2007", href: "https://doi.org/10.1111/j.1475-1313.2007.00525.x" },
   },
   {
     what: "Contrast",
@@ -40,6 +65,21 @@ const HOW: { what: string; how: string; source: { name: string; href: string } }
     what: "Center of sight",
     how: "The grid doctors hand out, with squares one degree wide from where you sit. Even on paper it catches only about two in three cases of wet AMD.",
     source: { name: "Review in JAMA Ophthalmology, 2023", href: "https://pubmed.ncbi.nlm.nih.gov/36795396/" },
+  },
+  {
+    what: "Side vision",
+    how: "42 places around the center, shown one at a time. An online test of this kind found 86 in 100 eyes with damaged side vision and cleared 98 in 100 healthy ones, in a study of 283 eyes. It was better at finding late damage than early damage. This one is our own and hasn’t been tried on patients.",
+    source: { name: "Shen and others, 2026", href: "https://doi.org/10.2147/OPTH.S649252" },
+  },
+  {
+    what: "Bent circle",
+    how: "People with wet AMD in one eye took a test like this for the other. It noticed 79 in 100 new cases, but also alarmed almost half of those who were fine. This one waits for a bigger loss before it speaks up, so it alarms fewer people and misses more.",
+    source: { name: "Pitrelli Vazquez and others, 2018", href: "https://doi.org/10.1371/journal.pone.0207342" },
+  },
+  {
+    what: "Dry eyes",
+    how: "In a study of 292 people, 83 in 100 with dry eyes had to blink within 12.4 seconds. So did half of those without. A short time means little unless your eyes also bother you.",
+    source: { name: "Inomata and others, 2018", href: "https://doi.org/10.1038/s41598-018-31814-7" },
   },
 ];
 
@@ -111,11 +151,11 @@ export function Accuracy() {
             , 95 in 100 results agreed to within about two lines. Expect that here at best.
           </p>
           <p className="mt-4 text-lg">
-            It tests your sight at the distance you sit. To test far sight, put the screen 3 meters away, type that distance, and have
-            somebody press the answers you call out.
+            Most of these tests have been tried on patients in one form or another. Ours are new versions, checked only on simulated
+            people so far. Take a surprising result as a reason to test again, and then to have your eyes examined.
           </p>
           <p className="mt-4 text-lg">
-            It can’t look inside your eye, so it can’t find glaucoma, early drusen or a small retinal tear. It isn’t a medical device and
+            It can’t look inside your eye. A clean result doesn’t rule out glaucoma, early drusen or a small retinal tear. It isn’t a medical device and
             doesn’t replace an eye exam.
           </p>
         </div>

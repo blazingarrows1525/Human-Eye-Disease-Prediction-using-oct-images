@@ -58,6 +58,8 @@ class PredictionResponse(BaseModel):
     urgency: str
     referral_alert: bool
     ood: OODAssessment
+    #: The part of the picture that the model read: left, top, right and bottom, from 0 to 1.
+    crop: tuple[float, float, float, float]
     gradcam_overlay_data_url: str | None = None
     image_metadata: dict[str, Any]
     inference_ms: float

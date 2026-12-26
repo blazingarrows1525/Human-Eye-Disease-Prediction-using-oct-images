@@ -1,29 +1,49 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { advise, type GridAnswer, type Reason, type Results } from "@/lib/sight/advice";
-import { FADING, type ColorAnswer } from "@/lib/sight/plan";
+import { advise, pinholeHelps, SHORT_STARE, type EyeResults, type GridAnswer, type Reason, type Results, type Urgency } from "@/lib/sight/advice";
+import { MANY_MISSED, type FieldAnswer } from "@/lib/sight/field";
+import type { Focus } from "@/lib/sight/focus";
+import { FADING, judgeBent, type Finding } from "@/lib/sight/plan";
+import { printSize, type ReadingAnswer } from "@/lib/sight/reading";
 import { finestLogMar, snellen, type Setup } from "@/lib/sight/screen";
 import type { Threshold } from "@/lib/sight/threshold";
+import { Diary } from "./Diary";
+import { FieldPicture } from "./FieldPicture";
 import { GridPicture } from "./GridTest";
 import { GRAY } from "./RingTest";
+import type { Eye } from "./tests";
+import { WhereToGo } from "./WhereToGo";
 
 const REASONS: Record<Reason, string> = {
+  "half-missing":
+    "Both of your eyes missed dots on the same side. That can come from a stroke. If it’s new, or you also have a weak arm, a crooked smile or trouble speaking, call an ambulance now.",
   "bent-lines":
     "You saw lines that bend, blur or vanish. When that is new it can mean wet AMD or swelling in the retina, and treatment works best early. If a doctor already knows about it, tell them if it has changed.",
-  "not-sharp":
-    "At least one eye reads less than the 20/40 line. New glasses often fix that, and an exam finds out when they won’t.",
+  gaps: "At least one eye missed many dots to the side. Glaucoma can do that, and what it takes doesn’t come back. Take the test once more on another day, and if dots are missing in the same places, get a proper visual field test.",
+  "bent-circle": "You needed a clear dent to tell a bent circle from a round one. The macula can lose that before letters blur, so ask for a look at your retina.",
+  "not-sharp": "At least one eye reads less than the 20/40 line. New glasses often fix that, and an exam finds out when they won’t.",
   uneven: "One of your eyes sees clearly better than the other. That is worth a check, even if both feel fine together.",
   faint: "You need more contrast than most people to make out a shape. Cataracts, glaucoma and diabetes can do that.",
+  "weak-blue":
+    "Blue tints were hard for you to see. People are hardly ever born that way, but cataracts, glaucoma and diabetes can do it. So can a night light filter. Make sure that’s off and take the color test again before you book.",
+  "short-sighted": "You see sharply up close and blurry across the room. That is short sight, and glasses fix it.",
+  "pinhole-helps": "Through the pinhole you saw better. So most of your blur comes from focus, and the right glasses should take it away.",
+  "reading-glasses": "You see well across the room and worse up close. That happens to nearly everybody from their mid-40s on, and reading glasses fix it.",
 };
 
-const TITLES = { now: "Call an eye doctor today", soon: "Book an eye exam", routine: "Nothing stood out" };
+const TITLES: Record<Urgency, string> = {
+  now: "Call an eye doctor today",
+  soon: "Book an eye exam",
+  glasses: "You probably need glasses",
+  routine: "Nothing stood out",
+};
 
 const COLORS = [
   { axis: "protan", name: "Red-sensing cones", swatch: "#b8584f" },
   { axis: "deutan", name: "Green-sensing cones", swatch: "#5f8a4e" },
   { axis: "tritan", name: "Blue-sensing cones", swatch: "#5a72b5" },
 ] as const;
-const COLOR_ANSWERS: Record<ColorAnswer, string> = { normal: "Normal", unclear: "Too close to call", weak: "Weak" };
+const COLOR_ANSWERS: Record<Finding, string> = { normal: "Normal", unclear: "Too close to call", weak: "Weak" };
 
 interface ReportProps {
   results: Results;
@@ -34,29 +54,45 @@ interface ReportProps {
 
 export function Report({ results, setup, onAgain, onMove }: ReportProps) {
   const { urgency, reasons } = advise(results);
-  const finest = finestLogMar(setup.distance, setup.pixelsPerMm);
+  const { right, left, contrast, color, reading, dry } = results;
+  const has = (test: keyof EyeResults) => Boolean(right[test] || left[test]);
+  const eyes = (show: (results: EyeResults, eye: Eye) => ReactNode) => (
+    <div className="grid gap-12 sm:grid-cols-2">
+      {(["left", "right"] as const).map((eye) => (
+        <div key={eye}>
+          <h3 className="text-xl">{eye === "left" ? "Left eye" : "Right eye"}</h3>
+          {show(results[eye], eye) || <p className="mt-1 text-3xl font-bold tracking-tight">Not tested</p>}
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <article>
       <header className={`px-6 pt-14 pb-14 sm:px-10 lg:px-14 lg:pt-20 ${urgency === "now" ? "bg-vessel text-white" : "bg-limbus text-white"} print:bg-white print:py-8 print:text-black`}>
-        <h1 data-verdict tabIndex={-1} className="chart-title text-[length:min(3rem,9vw)] leading-none sm:text-6xl">{TITLES[urgency]}</h1>
+        <h1 data-verdict tabIndex={-1} className="chart-title text-[length:min(3rem,9vw)] leading-none sm:text-6xl">
+          {TITLES[urgency]}
+        </h1>
         <div className="mt-8 grid max-w-[62ch] gap-4 text-xl leading-snug">
           {reasons.map((reason) => (
             <p key={reason}>{REASONS[reason]}</p>
           ))}
-          {urgency === "routine" && (
+          {(urgency === "routine" || urgency === "glasses") && (
             <p>
-              That’s a good sign, not an all-clear. Early drusen, glaucoma and diabetic damage often change nothing you’d notice, so
-              keep going to your regular eye exams.
+              {urgency === "routine" ? "That’s a good sign, not an all-clear. " : "These tests aren’t an all-clear for the rest of the eye. "}
+              Early drusen, glaucoma and diabetic damage often change nothing you’d notice, so keep going to your regular eye exams.
             </p>
           )}
         </div>
         <div className="mt-8 flex flex-wrap gap-3 print:hidden">
-          <button type="button" className="button bg-white text-limbus hover:bg-tear" onClick={onAgain}>
-            Take all four tests
-          </button>
+          <a href="#tests" className="button bg-white text-limbus hover:bg-tear">
+            Take another test
+          </a>
           <button type="button" className="button border-2 border-white/60 hover:bg-white/15" onClick={() => window.print()}>
             Print or save
+          </button>
+          <button type="button" className="link px-3" onClick={onAgain}>
+            Start over
           </button>
           <button type="button" className="link px-3" onClick={onMove}>
             I moved, measure my screen again
@@ -65,41 +101,84 @@ export function Report({ results, setup, onAgain, onMove }: ReportProps) {
       </header>
 
       <div className="grid gap-20 px-6 py-16 sm:px-10 lg:px-14 lg:py-24 print:gap-12 print:py-4">
-        {(results.sharpRight || results.sharpLeft) && (
-          <Part title="Sharpness" text={`Tested from ${Math.round(setup.distance / 10)} centimeters. 20/20 is typical, and the second number grows as sight gets weaker. This is your sight at that distance: if you’re short-sighted, far things can still be blurry.`}>
-            <div className="grid gap-12 sm:grid-cols-2">
-              <Chart eye="Left eye" found={results.sharpLeft} finest={finest} letters={["DNCZR", "KSOVH", "RZNDC", "VHKSO", "CORZN", "SDKHV", "ZVNOC", "HRSDK", "NOCVZ"]} />
-              <Chart eye="Right eye" found={results.sharpRight} finest={finest} letters={["HVZDS", "NCRKO", "OSVHN", "DZKRC", "SNHOV", "KCDZR", "RHOSN", "VKZCD", "ODSNH"]} />
-            </div>
-          </Part>
-        )}
-        {results.contrast && (
-          <Part title="Contrast" text="On the letter chart doctors use for this, a score of 2 is normal and less than 1.5 points to a problem. Screens differ, so read yours as a rough guide.">
-            <Fading found={results.contrast} />
-          </Part>
-        )}
-        {results.color && (
+        {has("near") && (
           <Part
-            title="Color"
-            text="About 1 in 12 men and 1 in 200 women are born with weak red or green vision, which is harmless. Colors that fade later in life are a reason to see a doctor."
+            title="Sharpness"
+            text={`Tested from ${Math.round(setup.distance / 10)} centimeters. 20/20 is typical, and the second number grows as sight gets weaker. This is your sight at that distance: if you’re short-sighted, far things can still be blurry.`}
           >
+            {eyes(({ near }, eye) => near && <Chart found={near} finest={finestLogMar(setup.distance, setup.pixelsPerMm)} letters={CHARTS[eye]} />)}
+          </Part>
+        )}
+        {has("far") && (
+          <Part title="Far sight" text="From across the room. This is the number people mean when they speak of 20/20 vision, and the one that counts on the road.">
+            {eyes(({ far }) => far && <Sharp found={far} />)}
+          </Part>
+        )}
+        {has("focus") && (
+          <Part
+            title="Glasses power"
+            text="An estimate from the distances where your sight turned sharp. In a study of a similar app the result was off by 0.65 diopters on average, so use it to decide whether to go to an optician, not to order glasses. It goes on top of anything you wore."
+          >
+            {eyes(({ focus }) => focus && <Power focus={focus} />)}
+          </Part>
+        )}
+        {has("lines") && (
+          <Part title="Line check" text="Astigmatism means that the eye bends light more in one direction than in another. Most people have a little. An optician measures how much.">
+            {eyes(
+              ({ lines }) =>
+                lines && (
+                  <Answer
+                    title={lines.astigmatism ? "Lines looked uneven" : "No clear sign"}
+                    text={
+                      lines.astigmatism
+                        ? `Lines near ${lines.axis} degrees stood out in every round, which points to astigmatism.`
+                        : "No line stood out every time, so strong astigmatism is unlikely."
+                    }
+                  />
+                ),
+            )}
+          </Part>
+        )}
+        {has("pinhole") && (
+          <Part title="Pinhole" text="A tiny hole lets only straight light through, so the eye needn’t focus. What gets sharp that way, glasses can make sharp.">
+            {eyes(
+              (eye) =>
+                eye.pinhole &&
+                eye.near && (
+                  <Answer
+                    title={pinholeHelps(eye) ? "It helped" : "It didn’t help"}
+                    text={`${snellen(eye.near.value).feet} without the hole, ${snellen(eye.pinhole.value).feet} through it.`}
+                  />
+                ),
+            )}
+          </Part>
+        )}
+        {reading && (
+          <Part title="Reading" text="With both eyes, from where you sat. People who read easily manage 150 to 250 standard words a minute out loud.">
+            <Reading found={reading} />
+          </Part>
+        )}
+        {contrast && (
+          <Part title="Contrast" text="On the letter chart doctors use for this, a score of 2 is normal and less than 1.5 points to a problem. Screens differ, so read yours as a rough guide.">
+            <Fading found={contrast} />
+          </Part>
+        )}
+        {color && (
+          <Part title="Color" text="About 1 in 12 men and 1 in 200 women are born with weak red or green vision, which is harmless. Colors that fade later in life, blue above all, are a reason to see a doctor.">
             <dl className="grid gap-8 sm:grid-cols-3">
               {COLORS.map(({ axis, name, swatch }) => (
                 <div key={axis}>
                   <span aria-hidden="true" className="block h-3 w-full [print-color-adjust:exact]" style={{ background: swatch }} />
                   <dt className="mt-4">{name}</dt>
-                  <dd className="text-3xl font-bold tracking-tight">{COLOR_ANSWERS[results.color![axis]]}</dd>
+                  <dd className="text-3xl font-bold tracking-tight">{COLOR_ANSWERS[color[axis]]}</dd>
                 </div>
               ))}
             </dl>
           </Part>
         )}
-        {(results.gridRight || results.gridLeft) && (
+        {has("grid") && (
           <Part title="Center of sight" text="A grid at home misses about one in three cases of wet AMD, so straight lines don’t rule it out. Test each eye again every week if you’ve been told you have drusen.">
-            <div className="grid gap-12 sm:grid-cols-2">
-              <Grid eye="Left eye" answer={results.gridLeft} />
-              <Grid eye="Right eye" answer={results.gridRight} />
-            </div>
+            {eyes(({ grid }) => grid && <Grid answer={grid} />)}
             <p className="mt-8">
               <Link href="/atlas#cnv" className="link">
                 What wet AMD looks like in a scan
@@ -107,12 +186,45 @@ export function Report({ results, setup, onAgain, onMove }: ReportProps) {
             </p>
           </Part>
         )}
+        {has("field") && (
+          <Part
+            title="Side vision"
+            text={`Red squares are spots where you missed a dot twice, seen through your own eyes. The dashed oval is your blind spot. Up to ${MANY_MISSED - 1} misses are common in healthy eyes. The test finds clear damage better than early damage.`}
+          >
+            {eyes(({ field }, eye) => field && <Field answer={field} eye={eye} />)}
+          </Part>
+        )}
+        {has("bent") && (
+          <Part title="Bent circle" text="Healthy eyes notice a circle that swings in and out by less than a hundredth of its size. Swelling under the macula makes that harder.">
+            {eyes(({ bent }) => bent && <Bent found={bent} />)}
+          </Part>
+        )}
+        {dry && (
+          <Part title="Dry eyes" text="In a study of an app that timed it, people with dry eyes had to blink after 10 seconds on average, and others after 24.">
+            <Answer
+              title={`${dry.seconds.toFixed(0)} seconds`}
+              text={
+                dry.seconds <= SHORT_STARE && dry.complaints
+                  ? "You blinked early and your eyes bother you often, so they may be dry. Look away from the screen more, blink fully, and ask a pharmacist for artificial tears. See a doctor if it goes on for weeks."
+                  : dry.seconds <= SHORT_STARE
+                    ? "You blinked early, but nothing bothers you. Half the people without dry eyes do that too, so it means little on its own."
+                    : dry.complaints
+                      ? "You kept your eyes open for long enough. If your eyes still bother you often, tell a doctor, because there are other causes."
+                      : "You kept your eyes open for long enough, and nothing bothers you."
+              }
+            />
+          </Part>
+        )}
+        <div className="print:hidden">
+          <Diary results={results} />
+        </div>
+        <WhereToGo />
       </div>
     </article>
   );
 }
 
-function Part({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+export function Part({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
     <section className="grid gap-x-16 gap-y-8 break-inside-avoid lg:grid-cols-[1fr_2fr]">
       <div>
@@ -124,30 +236,49 @@ function Part({ title, text, children }: { title: string; text: string; children
   );
 }
 
-/** An eye chart as this eye sees it: crisp down to its limit, blurred after that. */
-function Chart({ eye, found, finest, letters }: { eye: string; found?: Threshold; finest: number; letters: string[] }) {
-  if (!found) return null;
-  const limit = Math.round(10 * Math.max(found.value, found.beyondScreen ? finest : -0.3)) / 10;
-  const first = Math.min(1.4, Math.max(0.5, limit + 0.3));
-  const rows = letters.map((text, i) => ({ text, level: Math.round(10 * first - i) / 10 })).filter((row) => row.level >= -0.3);
+function Answer({ title, text }: { title: string; text: string }) {
+  return (
+    <>
+      <p className="mt-1 text-4xl leading-tight font-bold tracking-tight">{title}</p>
+      <p className="mt-2 max-w-[46ch]">{text}</p>
+    </>
+  );
+}
 
+const CHARTS: Record<Eye, string[]> = {
+  left: ["DNCZR", "KSOVH", "RZNDC", "VHKSO", "CORZN", "SDKHV", "ZVNOC", "HRSDK", "NOCVZ"],
+  right: ["HVZDS", "NCRKO", "OSVHN", "DZKRC", "SNHOV", "KCDZR", "RHOSN", "VKZCD", "ODSNH"],
+};
+
+/** A line of the chart, and how sure it is. */
+function Sharp({ found, limit = Math.round(10 * found.value) / 10 }: { found: Threshold; limit?: number }) {
   let verdict = `Most likely between ${snellen(found.low).feet} and ${snellen(found.high).feet}.`;
   if (found.beyondRange) verdict = "Even the largest rings were mostly guesses, so there is no result.";
   else if (found.beyondScreen) verdict = "This is the smallest ring your screen can draw from there. Sit farther away to test sharper sight.";
-
   return (
-    <div>
-      <h3 className="text-xl">{eye}</h3>
+    <>
       <p className="mt-1 text-5xl font-bold tracking-tight">
         {found.beyondRange ? "Not measured" : snellen(limit).feet}{" "}
         {!found.beyondRange && (
-          <span className="text-xl font-normal tracking-normal mt-1 block">
+          <span className="mt-1 block text-xl font-normal tracking-normal">
             {found.beyondScreen && "or better, "}
             {snellen(limit).meters} in meters
           </span>
         )}
       </p>
       <p className="mt-2 max-w-[36ch] text-base">{verdict}</p>
+    </>
+  );
+}
+
+/** An eye chart as this eye sees it: crisp down to its limit, blurred after that. */
+function Chart({ found, finest, letters }: { found: Threshold; finest: number; letters: string[] }) {
+  const limit = Math.round(10 * Math.max(found.value, found.beyondScreen ? finest : -0.3)) / 10;
+  const first = Math.min(1.4, Math.max(0.5, limit + 0.3));
+  const rows = letters.map((text, i) => ({ text, level: Math.round(10 * first - i) / 10 })).filter((row) => row.level >= -0.3);
+  return (
+    <>
+      <Sharp found={found} limit={limit} />
       {!found.beyondRange && (
         <div aria-hidden="true" className="mt-6 grid gap-[0.55rem] overflow-hidden bg-white px-5 py-7">
           {rows.map(({ text, level }) => {
@@ -160,37 +291,82 @@ function Chart({ eye, found, finest, letters }: { eye: string; found?: Threshold
                 >
                   {text}
                 </span>
-                <span className={`text-sm tabular-nums ${level === limit ? "border-b-2 border-vessel font-bold" : "text-limbus/75"}`}>
-                  {snellen(level).feet}
-                </span>
+                <span className={`text-sm tabular-nums ${level === limit ? "border-b-2 border-vessel font-bold" : "text-limbus/75"}`}>{snellen(level).feet}</span>
               </div>
             );
           })}
         </div>
       )}
-    </div>
+    </>
+  );
+}
+
+/** Opticians write powers in quarter steps, with a sign. */
+const diopters = (power: number) => {
+  const quarter = Math.round(4 * power) / 4;
+  return quarter === 0 ? "0" : `${quarter < 0 ? "−" : "+"}${Math.abs(quarter).toFixed(2)}`;
+};
+/** A range wider than this, in diopters, is no estimate. */
+const VAGUE = 2.5;
+
+function Power({ focus }: { focus: Focus }) {
+  const vague = focus.high - focus.low > VAGUE;
+  if (focus.distance === "fine") {
+    return (
+      <Answer
+        title="None for far sight"
+        text={focus.reading ? "Up close you lose sharpness, so reading glasses would help." : "Your sight stayed sharp across the room. A little farsightedness doesn’t show in this test."}
+      />
+    );
+  }
+  if (focus.distance === "unclear" || vague) {
+    return <Answer title="Too close to call" text={vague ? "The rings you got right fit many powers. Take the glasses power test, or take it again closer to the screen." : "It’s none or very weak. An optician can tell."} />;
+  }
+  return (
+    <>
+      <p className="mt-1 text-5xl font-bold tracking-tight tabular-nums">{diopters(focus.glasses)}</p>
+      <p className="mt-2 max-w-[40ch]">
+        diopters, most likely between {diopters(focus.high)} and {diopters(focus.low)}. Without that, things turn blurry from about{" "}
+        {Math.round(100 / Math.abs(focus.glasses))} centimeters on.
+      </p>
+    </>
+  );
+}
+
+function Reading({ found: { speed, smallest, comfortable } }: { found: ReadingAnswer }) {
+  return (
+    <dl className="grid gap-8 sm:grid-cols-3">
+      {[
+        speed === null
+          ? { name: "Reading speed", value: "–", note: "Too fast to have read the sentences to the end. Read them out loud next time." }
+          : { name: "Reading speed", value: `${speed}`, note: "standard words a minute" },
+        { name: "Smallest print", value: snellen(smallest).feet, note: `as large as ${printSize(smallest).name}, held at 40 centimeters` },
+        ...(comfortable === null
+          ? []
+          : [{ name: "Easy print", value: snellen(comfortable).feet, note: `as large as ${printSize(comfortable).name}. Below this you slow down.` }]),
+      ].map(({ name, value, note }) => (
+        <div key={name}>
+          <dt className="text-xl">{name}</dt>
+          <dd>
+            <span className="mt-1 block text-5xl font-bold tracking-tight tabular-nums">{value}</span>
+            <span className="mt-2 block max-w-[26ch]">{note}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 const FADES = [0, -0.4, -0.8, -1.2, -1.6, -2, -2.4];
 
 function Fading({ found }: { found: Threshold }) {
-  if (found.beyondRange) {
-    return (
-      <div>
-        <p className="text-5xl font-bold tracking-tight">Not measured</p>
-        <p className="mt-2 max-w-[46ch] text-base">Even the black rings were mostly guesses, so there is no result.</p>
-      </div>
-    );
-  }
+  if (found.beyondRange) return <Answer title="Not measured" text="Even the black rings were mostly guesses, so there is no result." />;
   const level = Math.max(FADING.min, Math.min(0, found.value));
   const share = 100 * 10 ** level;
   return (
     <div>
       <p className="text-5xl font-bold tracking-tight">{(-level).toFixed(1)}</p>
-      <p className="mt-2 max-w-[46ch] text-base">
-        You could still place a ring only {share < 10 ? share.toFixed(1) : Math.round(share)}% darker than what’s behind it.
-      </p>
+      <p className="mt-2 max-w-[46ch] text-base">You could still place a ring only {share < 10 ? share.toFixed(1) : Math.round(share)}% darker than what’s behind it.</p>
       <div aria-hidden="true" className="relative mt-6 grid grid-cols-7 gap-[2%] px-[3%] py-8 [print-color-adjust:exact]" style={{ background: `rgb(${GRAY.code} ${GRAY.code} ${GRAY.code})` }}>
         {FADES.map((fade, i) => (
           <svg key={fade} viewBox="-3 -3 6 6" style={{ rotate: `${135 * i}deg`, opacity: 10 ** fade }}>
@@ -204,13 +380,40 @@ function Fading({ found }: { found: Threshold }) {
   );
 }
 
-function Grid({ eye, answer }: { eye: string; answer?: GridAnswer }) {
-  if (!answer) return null;
+function Grid({ answer }: { answer: GridAnswer }) {
   return (
-    <div>
-      <h3 className="text-xl">{eye}</h3>
+    <>
       <p className="mt-1 text-3xl leading-tight font-bold tracking-tight">{answer.straight ? "All lines straight" : "Lines bent or missing"}</p>
       <GridPicture half={10} cell={14} marks={answer.marks} className="mt-6 h-auto max-w-full" />
-    </div>
+    </>
   );
+}
+
+const TRUST: Record<FieldAnswer["trust"], string> = {
+  good: "",
+  clicks: "You often clicked when there was no dot, so this result can’t be trusted. Take it again and click only when you’re sure.",
+  uncovered: "You saw dots in your blind spot, so the other eye was probably open or you looked around. Take it again.",
+};
+
+function Field({ answer, eye }: { answer: FieldAnswer; eye: Eye }) {
+  const count = answer.missed.length;
+  return (
+    <>
+      <p className="mt-1 text-3xl leading-tight font-bold tracking-tight">{answer.trust === "good" ? `${count} of 42 spots missed` : "Not reliable"}</p>
+      <FieldPicture eye={eye} missed={answer.missed} labels className="mt-6 w-full max-w-md bg-white" />
+      <p className="mt-3 max-w-[44ch] text-base">
+        {TRUST[answer.trust] || (count >= MANY_MISSED ? "That is more than healthy eyes usually miss." : "That is normal.")}
+      </p>
+    </>
+  );
+}
+
+const BENT_ANSWERS: Record<Finding, { title: string; text: string }> = {
+  normal: { title: "Normal", text: "You noticed bends as small as healthy eyes do." },
+  unclear: { title: "Too close to call", text: "A bit weaker than healthy eyes. Take it again when you’re rested." },
+  weak: { title: "Weaker than usual", text: "You needed much larger bends than healthy eyes do. Blur from missing glasses can cause that too." },
+};
+
+function Bent({ found }: { found: Threshold }) {
+  return <Answer {...BENT_ANSWERS[judgeBent(found)]} />;
 }

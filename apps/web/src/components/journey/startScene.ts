@@ -3,7 +3,7 @@ import { FRAGMENT } from "./shader";
 import { viewAt, type View } from "./timeline";
 
 const UNIFORMS = [
-  "uRes", "uLight", "uCentre", "uGaze", "uTime", "uFocus", "uEyeOn", "uZoom", "uPupil", "uRetinaOn", "uElevation",
+  "uRes", "uLight", "uCentre", "uGaze", "uTime", "uEyeOn", "uZoom", "uPupil", "uRetinaOn", "uElevation",
   "uDistance", "uLookY", "uAmbient", "uSpot", "uSweep", "uSweepOn", "uRise", "uFloor", "uIris", "uFundus", "uSlice",
 ] as const;
 
@@ -30,7 +30,6 @@ export function startScene({ canvas, progress, onFrame, onFail }: Options): () =
   let stopped = false;
   let textures: WebGLTexture[] = [];
   let shown = progress();
-  let opened = 0;
 
   // The visitor's cursor is the lamp. Until it moves (or on a touch screen) the lamp wanders by itself.
   const aim = { x: 0, y: 0, moved: -Infinity };
@@ -74,10 +73,8 @@ export function startScene({ canvas, progress, onFrame, onFail }: Options): () =
 
   function draw(now: number, dt: number, aspect: number) {
     shown += (progress() - shown) * (1 - Math.exp(-dt * 7));
-    opened += dt;
     const view = viewAt(shown, aspect);
     moveLamp(view, aspect, now, dt);
-    const settle = Math.min(1, opened / 1.7);
 
     gl.useProgram(program);
     textures.forEach((texture, unit) => {
@@ -92,8 +89,7 @@ export function startScene({ canvas, progress, onFrame, onFail }: Options): () =
     gl.uniform2f(at.uCentre, view.centre[0], view.centre[1]);
     gl.uniform2f(at.uGaze, eye.gazeX, eye.gazeY);
     gl.uniform1f(at.uTime, (now / 1000) % 1000);
-    gl.uniform1f(at.uFocus, 1 - Math.pow(1 - settle, 3));
-    gl.uniform1f(at.uEyeOn, view.eyeOn * Math.min(1, opened / 0.7));
+    gl.uniform1f(at.uEyeOn, view.eyeOn);
     gl.uniform1f(at.uZoom, view.zoom);
     gl.uniform1f(at.uPupil, eye.pupil);
     gl.uniform1f(at.uRetinaOn, view.retinaOn);

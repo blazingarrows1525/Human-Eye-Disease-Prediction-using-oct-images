@@ -3,7 +3,7 @@ import { Exam } from "@/components/exam/Exam";
 
 export const metadata: Metadata = {
   title: "Test your eyes | RetinaScope AI",
-  description: "Check how sharply you see, how faint a shape you can make out, your color vision and the center of your sight. Free, in your browser.",
+  description: "Twelve eye tests you can take at home: sharpness, far sight, glasses power, astigmatism, reading, contrast, color, side vision and more. Free, in your browser.",
 };
 
 export default function TestYourEyesPage() {

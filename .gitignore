@@ -57,3 +57,6 @@ tmp/
 temp/
 *.log
 .taste-skill/
+
+# The camera tracker, copied from node_modules by apps/web/scripts/copy-tracker.mjs
+apps/web/public/track/wasm/
