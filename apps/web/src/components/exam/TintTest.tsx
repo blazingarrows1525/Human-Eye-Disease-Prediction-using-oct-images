@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { startFocus, type Answer, type Tint } from "@/lib/sight/focus";
 import { finestLogMar, type Setup } from "@/lib/sight/screen";
-import { inCentimeters, PaperStep, startDrift, usePaper } from "./PaperStep";
+import { PaperStep, reminder, startDrift, usePaper } from "./PaperStep";
 import { Progress } from "./Progress";
 import { RingPicture } from "./RingPicture";
 import { fitGap, PAUSE_MS } from "./RingTest";
+import type { Eye } from "./tests";
 import { useViewport } from "./useViewport";
 
 const ROUNDS = 12;
@@ -19,6 +20,7 @@ const [LARGER, LARGEST] = [0.08, 0.8];
 const SPOTS = [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]];
 
 interface TintTestProps {
+  eye: Eye;
   setup: Setup;
   before: Answer[];
   lens?: number;
@@ -27,7 +29,7 @@ interface TintTestProps {
 }
 
 /** The same black rings on red and on green. Whichever looks sharper tells on which side of the far point the screen is. */
-export function TintTest({ setup, before, lens = 0, distanceNow, onDone }: TintTestProps) {
+export function TintTest({ eye, setup, before, lens = 0, distanceNow, onDone }: TintTestProps) {
   const { width, height, dpr } = useViewport();
   const side = Math.min(0.45 * width, 0.56 * height, 360);
   const ruler = usePaper();
@@ -95,6 +97,7 @@ export function TintTest({ setup, before, lens = 0, distanceNow, onDone }: TintT
         ruler={ruler}
         place={place}
         first={!tints.current.length}
+        eye={eye}
         onReady={() => {
           drift.hold();
           setTrial(draw());
@@ -129,7 +132,7 @@ export function TintTest({ setup, before, lens = 0, distanceNow, onDone }: TintT
       <button type="button" className="button bg-limbus text-white hover:bg-iris" onClick={() => answer(false)}>
         Both the same
       </button>
-      <Progress share={progress}>On which side are the rings sharper and blacker? Tap it. Stay {inCentimeters(distance)} centimeters away.</Progress>
+      <Progress share={progress}>On which side are the rings sharper and blacker? Tap it. {reminder(eye, distance)}</Progress>
     </div>
   );
 }
