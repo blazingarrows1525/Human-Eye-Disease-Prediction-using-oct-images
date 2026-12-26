@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.21",
-    "next": "15.5.31",
+    "next": "16.5.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "0.188.0"
