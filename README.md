@@ -6,7 +6,7 @@ sure it is, shows where it looked, and answers "not sure" when it isn't. Its web
 **[Open the website](https://retinascope-ai.vercel.app)** · [How it works](#what-happens-to-a-scan) · [Results](#how-well-it-works) ·
 [Eye test](#test-your-own-eyes) · [System](#how-the-system-fits-together) · [Run it](#run-it-on-your-computer) · [Train it](#how-the-model-is-made)
 
-![The home page: a close-up of an iris with the words "Look closer"](docs/images/home.jpg)
+![The home page: a green and gold iris lit from the upper left, standing in front of the name RetinaScope in large letters](docs/images/home.jpg)
 
 > [!WARNING]
 > This is a research and teaching project, not a medical device. It has never been tested in a clinic, and no regulator has
