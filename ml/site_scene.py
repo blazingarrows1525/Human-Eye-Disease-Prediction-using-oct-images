@@ -1,8 +1,8 @@
 """Pictures for the opening scene of the website, made from the photos the site already shows.
 
-One warm light from the upper left falls on everything: the iris in the middle, the wall behind it, the retina and the
-scan inside, and the blurred things close to the camera. The wall takes its color, its mottling and its grain from the
-iris photo, so nothing in the scene comes from anywhere else.
+One warm light from the upper left falls on everything: the iris in the middle, the wall behind it, and the blurred
+things close to the camera. The wall takes its color, its mottling and its grain from the iris photo, so nothing in the
+scene comes from anywhere else. The eye that opens on scrolling is made by ``ml/site_eye.py``.
 
     python ml/site_scene.py
 """
@@ -120,17 +120,13 @@ def retina():
     return picture(light, 1 - smooth(0.982, 0.997, r))
 
 
-def scan(name, strength=1.25, solid=False):
+def scan(name, strength):
     photo = Image.open(PUBLIC / name).convert("L")
     grey = np.asarray(photo, dtype=float) / 255
     x, _ = grid(*grey.shape)
     lit = strength * np.clip(1.0 - 0.42 * x, 0.2, None)
     light = (grey**2.2 * lit)[..., None] * np.array([1.14, 0.96, 0.68])
-    if solid:
-        return picture(light * np.array([1.12, 0.96, 0.70]) + linear([34, 28, 15]))
-    down = np.linspace(0, 1, grey.shape[0])[:, None]
-    fade = smooth(1.0, 0.95, np.abs(x)) * smooth(0.0, 0.05, down) * smooth(1.0, 0.72, down)
-    return picture(light, smooth(0.07, 0.30, grey) * fade)
+    return picture(light * np.array([1.12, 0.96, 0.70]) + linear([34, 28, 15]))
 
 
 def close(image, name, width, blur, turn, muted=0.0, shade=1.0):
@@ -153,12 +149,9 @@ def main():
     iris()
     wall("wall-wide", 2400, 1500, (-0.52, -0.55), 1.22)
     wall("wall-tall", 1000, 1900, (-0.60, -0.62), 0.92)
-    inside = retina()
-    save(inside, "retina", 82)
-    save(scan("eye/slice.webp", 2.1), "scan", 86)
-    close(scan("scans/drusen-view.webp", 0.9, solid=True), "near-scan", 900, 15, 24)
-    close(inside, "near-retina", 620, 8, 0, muted=0.12, shade=0.85)
-    close(scan("scans/dme-view.webp", 0.8, solid=True), "near-slide", 700, 7, -17, shade=0.72)
+    close(scan("scans/drusen-view.webp", 0.9), "near-scan", 900, 15, 24)
+    close(retina(), "near-retina", 620, 8, 0, muted=0.12, shade=0.85)
+    close(scan("scans/dme-view.webp", 0.8), "near-slide", 700, 7, -17, shade=0.72)
 
 
 if __name__ == "__main__":
