@@ -6,9 +6,10 @@ import { inSentence, percent } from "@/lib/content";
 import { findingName, MISSED, tally, TESTS } from "@/lib/results";
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
-const FLAGGED = [56, 98, 95];
-const UNSURE = [160, 186, 190];
-const MISS = [168, 32, 26];
+/** The iris, dimmed; its palest thread; and the red of a warning, bright enough for the dark page. */
+const FLAGGED = [92, 104, 74];
+const UNSURE = [214, 205, 172];
+const MISS = [229, 87, 74];
 const CHANGE_MS = 700;
 
 type Model = "current" | "previous";
@@ -53,7 +54,7 @@ export function Misses() {
             ).map(([value, label]) => (
               <label
                 key={value}
-                className="button cursor-pointer bg-tear hover:bg-white has-checked:bg-limbus has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3"
+                className="button cursor-pointer bg-white/12 hover:bg-white/25 has-checked:bg-white has-checked:text-limbus has-focus-visible:outline-3 has-focus-visible:outline-offset-3"
               >
                 <input type="radio" name="model" className="sr-only" checked={model === value} onChange={() => setModel(value)} />
                 {label}
@@ -206,7 +207,7 @@ function Field({ test, model }: { test: Test; model: Model }) {
           {told.sickMissed.toLocaleString("en-US")} of {told.sick.toLocaleString("en-US")}
         </p>
         <p className="mt-1">{test.scanner}</p>
-        <p className="text-base text-limbus/75">{test.training}</p>
+        <p className="text-base text-white/75">{test.training}</p>
       </figcaption>
     </figure>
   );

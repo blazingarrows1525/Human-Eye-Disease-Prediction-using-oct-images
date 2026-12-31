@@ -6,7 +6,7 @@ const CREDITS = [
   { what: "Retina", who: "Mikael Häggström", license: "CC0", href: "https://commons.wikimedia.org/wiki/File:Fundus_photograph_of_normal_left_eye.jpg" },
   { what: "Shop front", who: "Andy Li", license: "CC0", href: "https://commons.wikimedia.org/wiki/File:Mariage_Fr%C3%A8res,_Covent_Garden,_London_2025-05-12.jpg" },
   { what: "Central serous scan", who: "Yoanmb", license: "CC BY-SA 4.0, cropped", href: "https://commons.wikimedia.org/wiki/File:Central_serous_chorioretinopathy.jpg" },
-  { what: "OCT scans", who: "Kermany et al.", license: "CC BY 4.0", href: "https://data.mendeley.com/datasets/rscbjbr9sj/3" },
+  { what: "OCT scans", who: "Kermany et al.", license: "CC BY 4.0, some blurred or tinted", href: "https://data.mendeley.com/datasets/rscbjbr9sj/3" },
   { what: "OCT scans", who: "Kulyabin et al., OCTDL", license: "CC BY 4.0", href: "https://data.mendeley.com/datasets/sncdhf53xc/4" },
   { what: "Eye-chart letters", who: "Optician Sans", license: "SIL OFL", href: "https://github.com/anewtypeofinterference/Optician-Sans" },
 ];

@@ -9,7 +9,7 @@ export function SiteHeader() {
   const overScene = pathname === "/";
 
   return (
-    <header className={overScene ? "absolute inset-x-0 top-0 z-10 bg-linear-to-b from-black/85 to-transparent pb-10 text-white" : "border-b border-limbus/15"}>
+    <header id="site-header" className={overScene ? "absolute inset-x-0 top-0 z-10 text-white" : "border-b border-limbus/15"}>
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-6 py-4 sm:px-10 lg:px-14">
         <Link href="/" className="text-xl font-bold tracking-tight">
           RetinaScope AI

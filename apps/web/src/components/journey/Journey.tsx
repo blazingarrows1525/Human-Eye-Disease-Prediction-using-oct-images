@@ -1,19 +1,17 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pin } from "@/components/scan/Pin";
 import { startScene } from "./startScene";
 import { ease, onSlice, project, type Point, type View } from "./timeline";
 
-/** The iris at 32 pixels, sent along with the page, so there is an eye to look at from the very first moment. */
-const BLURRED_IRIS =
-  "url(data:image/webp;base64,UklGRoYBAABXRUJQVlA4IHoBAABQCACdASogACAAPlEkj0WjoiEUBAA4BQSzAFYZQeanapwIMBtnZpprjL5nfgV+f+SErf9MuqLFLcnNpS2noLZLm/kX4k+ewPtuAAAA/v/xXWeq4xbFMC+/U3CfI+j8G0+4Vg8q+5LJrToDD7FtQrZT2VnHxE6Xf5fEeY7yCEfzgHH9saNK6UxDnpxFfKMbFC3byq62lsg9q5WjzO01iVv7VGcGDXh2vDrlpjsWT1N/8AAMitX3FvjWmuTyavXRxirqgqKazQuU2ZK5W1uDL5qSMov2JiKM7PRTpC1azL4ZDYhPHTRsTM//olL5grhxm5RZesJ5VWeUDmUMRs/c2eXhbRbmzsq7r2LyA/DKXiD8fCt7eQST7tphkXL4XuPXS1kOyHv5U9zo5778V+fMLR3ZuLLAhu7GzFg//J69zSotbco6Med5XM4GmdpeJu8Plj96MZ+sAS2gyU8cdVUhoj4rR9butrfN+LJOBJwirLVLhyiA9qkVQtPCQAA=)";
+/** The opening scene has already shown the whole eye, so this one starts with the pupil filling the screen. */
+const START = 0.185;
 
 interface Beat {
   title: string;
   /** What to do. Left out of the version without motion, which has no light to move. */
-  prompt?: string;
+  prompt?: ReactNode;
   body: string;
   /** Scroll progress at which the text starts to appear, is fully there, starts to leave, and is gone. */
   span: readonly [number, number, number, number];
@@ -24,8 +22,14 @@ interface Beat {
 const BEATS: Beat[] = [
   {
     title: "That gap is a window",
+    prompt: (
+      <>
+        <span className="pointer-coarse:hidden">Your cursor is a light. Bring it near the pupil. </span>
+        <span className="hidden pointer-coarse:inline">Tap the eye to move the light. </span>
+      </>
+    ),
     body: "The pupil shuts down in bright light and opens in the dark. Anything a doctor sees of your retina, they see through it.",
-    span: [0.1, 0.14, 0.19, 0.225],
+    span: [0.1, 0.14, 0.245, 0.28],
     still: "/eye/iris-1024.webp",
     stillAlt: "Close-up photograph of a green and gold human iris",
   },
@@ -90,23 +94,27 @@ function supportsScene(): boolean {
 export function Journey() {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const hero = useRef<HTMLDivElement>(null);
   const beats = useRef<(HTMLDivElement | null)[]>([]);
   const labels = useRef<(HTMLDivElement | null)[]>([]);
   const [live, setLive] = useState(false);
+  const [near, setNear] = useState(false);
 
   useEffect(() => setLive(supportsScene()), []);
+  useEffect(() => {
+    const coming = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: "150% 0px" });
+    if (root.current) coming.observe(root.current);
+    return () => coming.disconnect();
+  }, []);
 
   useEffect(() => {
-    if (!live || !canvas.current) return;
+    if (!live || !near || !canvas.current) return;
     function progress() {
       const box = root.current?.getBoundingClientRect();
       if (!box) return 0;
-      return Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - window.innerHeight)));
+      return START + (1 - START) * Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - window.innerHeight)));
     }
     function onFrame(view: View, aspect: number, light: readonly [number, number], p: number) {
       if (canvas.current) canvas.current.style.opacity = "1";
-      show(hero.current, 1 - ease(0.03, 0.08, p));
       BEATS.forEach((beat, i) => show(beats.current[i], presence(beat.span, p)));
       LABELS.forEach((label, i) => {
         const element = labels.current[i];
@@ -118,48 +126,13 @@ export function Journey() {
       });
     }
     return startScene({ canvas: canvas.current, progress, onFrame, onFail: () => setLive(false) });
-  }, [live]);
+  }, [live, near]);
 
   return (
-    <section ref={root} className={`relative bg-pupil text-white ${live ? "h-[640vh]" : ""}`} aria-label="From the eye to the scan">
-      <div className="sticky top-0 h-svh overflow-hidden [container-type:size]">
-        <img
-          src="/eye/iris-1024.webp"
-          alt=""
-          fetchPriority="high"
-          className="absolute top-[32%] left-[56%] h-auto w-[130cqw] max-w-none -translate-x-1/2 -translate-y-1/2 lg:top-1/2 lg:left-[71%] lg:w-[104cqh] rounded-full bg-cover"
-          width={1024}
-          height={1024}
-          style={{ backgroundImage: BLURRED_IRIS }}
-        />
+    <section ref={root} className={`relative bg-pupil text-white ${live ? "h-[520vh]" : ""}`} aria-label="From the eye to the scan">
+      <div className={`sticky top-0 overflow-hidden [container-type:size] ${live ? "h-svh" : "hidden"}`}>
         {live && <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" />}
-
-        <div
-          ref={hero}
-          className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black from-55% to-transparent px-6 pt-32 pb-10 sm:px-10 lg:inset-y-0 lg:right-auto lg:flex lg:w-[46%] lg:flex-col lg:justify-center lg:bg-linear-to-r lg:from-black lg:from-35% lg:px-14 lg:pt-20 short:pt-16 short:pb-6 short:lg:pb-0"
-        >
-          <h1 className="chart-title">
-            <span className="chart-row text-[length:min(26cqw,33cqh)] lg:text-[length:min(11.6cqw,26cqh)] short:text-[length:min(11.6cqw,21cqh)]">
-              Look
-            </span>
-            <span className="chart-row text-[length:min(16.4cqw,20.8cqh)] [animation-delay:180ms] lg:text-[length:min(7.32cqw,16.4cqh)] short:text-[length:min(7.32cqw,13.2cqh)]">
-              closer
-            </span>
-          </h1>
-          <p className="mt-6 max-w-[34ch] text-xl leading-snug sm:text-2xl short:mt-3 short:max-w-[46ch] short:text-lg short:leading-snug">
-            RetinaScope AI reads OCT scans of the retina for macular degeneration and diabetic swelling, and says so when it
-            isn’t sure.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 short:mt-4 short:gap-y-1">
-            <Link href="/studio" className="button bg-white text-limbus hover:bg-tear">
-              Read a scan
-            </Link>
-            <p className={`text-white/75 ${live ? "" : "invisible"}`}>
-              <span className="pointer-coarse:hidden">Your cursor is a light. Bring it near the pupil.</span>
-              <span className="hidden pointer-coarse:inline">Tap the eye to move the light.</span>
-            </p>
-          </div>
-        </div>
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-pupil to-transparent" />
 
         {live &&
           BEATS.map((beat, i) => (
@@ -168,7 +141,7 @@ export function Journey() {
               ref={(element) => {
                 beats.current[i] = element;
               }}
-              className="invisible absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-6 pt-28 pb-10 opacity-0 sm:px-10 lg:px-14 lg:pb-14"
+              className="invisible absolute inset-x-0 bottom-0 bg-linear-to-t from-pupil/85 to-transparent px-6 pt-28 pb-10 opacity-0 sm:px-10 lg:px-14 lg:pb-14"
             >
               <h2 className="max-w-[22ch] text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl">{beat.title}</h2>
               <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-white/90 sm:text-xl">
@@ -197,7 +170,7 @@ export function Journey() {
 
       {!live && (
         <div className="mx-auto grid max-w-6xl gap-20 px-6 py-24 sm:px-10">
-          {BEATS.slice(1, 3).map((beat) => (
+          {BEATS.slice(0, 3).map((beat) => (
             <div key={beat.title} className="grid items-center gap-8 lg:grid-cols-2">
               <img src={beat.still} alt={beat.stillAlt} className="w-full" />
               <div>
