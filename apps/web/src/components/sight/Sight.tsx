@@ -77,7 +77,7 @@ export function Sight() {
               {SIGHTS.map((sight, i) => (
                 <label
                   key={sight.name}
-                  className="button cursor-pointer bg-tear px-3 text-center hover:bg-white has-checked:bg-limbus has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3"
+                  className="button cursor-pointer bg-white/12 px-3 text-center hover:bg-white/25 has-checked:bg-white has-checked:text-limbus has-focus-visible:outline-3 has-focus-visible:outline-offset-3"
                 >
                   <input type="radio" name="sight" className="sr-only" checked={i === chosen} onChange={() => setChosen(i)} />
                   {sight.name}
@@ -88,7 +88,7 @@ export function Sight() {
           <p aria-live="polite" className="mt-6 min-h-[6em] max-w-[56ch] text-xl leading-snug sm:min-h-[4.5em]">
             {SIGHTS[chosen].text}
           </p>
-          <p className="mt-3 text-base text-limbus/75">
+          <p className="mt-3 text-base text-white/75">
             A simulation based on how patients describe it. Sight loss varies, and one good eye can hide it, so check each eye
             on its own.
           </p>
