@@ -2,7 +2,7 @@ import Link from "next/link";
 import { GLOBAL_DISCLAIMER, PAGES } from "@/lib/content";
 
 const CREDITS = [
-  { what: "Iris", who: "Osmo Lundell", license: "CC BY-SA 4.0, cropped and relit", href: "https://commons.wikimedia.org/wiki/File:Iris_of_human_male.jpg" },
+  { what: "Iris", who: "Osmo Lundell", license: "CC BY-SA 4.0, cropped, relit and set in a 3D model", href: "https://commons.wikimedia.org/wiki/File:Iris_of_human_male.jpg" },
   { what: "Retina", who: "Mikael Häggström", license: "CC0", href: "https://commons.wikimedia.org/wiki/File:Fundus_photograph_of_normal_left_eye.jpg" },
   { what: "Shop front", who: "Andy Li", license: "CC0", href: "https://commons.wikimedia.org/wiki/File:Mariage_Fr%C3%A8res,_Covent_Garden,_London_2025-05-12.jpg" },
   { what: "Central serous scan", who: "Yoanmb", license: "CC BY-SA 4.0, cropped", href: "https://commons.wikimedia.org/wiki/File:Central_serous_chorioretinopathy.jpg" },

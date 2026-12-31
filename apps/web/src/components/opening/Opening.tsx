@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { canPin, closeUp, isWide, LENGTH, OPEN, openView, poseAt, type Layout } from "./camera";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { NAMES, PARTS, row, type Axis, type Part } from "./anatomy";
+import { axisOf, canPin, closeUp, edges, IRIS, isWide, LENGTH, nameAt, openView, poseAt, type Layout } from "./camera";
+import { Layers, mm, Names, shift } from "./Layers";
 import { ONE_LINE, TWO_LINES } from "./letters";
-import { arrange, Name, NAMES, SPARE, Stack } from "./Stack";
+import { loadTurn, type Turn } from "./turn";
 
-const SHUT = { tilt: 0, iris: 0, scan: 0, float: 0 };
-const OPENED = { ...OPEN, scan: 1 };
-/** Both lines are said again further down, where the scan is explained. */
+/** Said again further down, where the scan is explained. */
 const LINE = "Nothing touches the eye.";
-const ORIGIN = "The iris, retina and scan are real pictures, from three different people.";
+const ORIGIN = "The iris and retina are photos of two people. The rest is a 3D model in real proportions.";
+/** The iris is laid out this much larger than it first appears, so that it stays sharp when the camera comes close. */
+const SPARE = 2;
 
 /** Real scans and a real retina, out of focus right in front of the camera. The closer, the larger, blurrier and faster. */
 const NEAR = [
@@ -29,6 +31,11 @@ const show = (element: HTMLElement | null, amount: number) => {
   element.style.visibility = amount > 0.004 ? "visible" : "hidden";
 };
 
+/** Too faint to see, but painted. Large pictures that first had to be painted when they are needed would make the scroll stutter. */
+const FAINT = 0.004;
+/** The parts get painted one after another, well before the eye opens, from whichever side one scrolls in. */
+const isAwake = (t: number, i: number) => t > 1.1 + 0.04 * i && t < 4.65 - 0.04 * i;
+
 export function Opening() {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -37,18 +44,20 @@ export function Opening() {
   const slot = useRef<HTMLDivElement>(null);
   const eye = useRef<HTMLDivElement>(null);
   const shadow = useRef<HTMLDivElement>(null);
-  const turn = useRef<HTMLDivElement>(null);
-  const retina = useRef<HTMLImageElement>(null);
-  const float = useRef<HTMLDivElement>(null);
-  const scan = useRef<HTMLImageElement>(null);
-  const iris = useRef<HTMLImageElement>(null);
+  const mask = useRef<HTMLDivElement>(null);
+  const globe = useRef<HTMLDivElement>(null);
+  const whole = useRef<HTMLCanvasElement>(null);
+  const layers = useRef<HTMLDivElement>(null);
+  const parts = useRef<Partial<Record<Part, HTMLDivElement | null>>>({});
+  const names = useRef<(HTMLLIElement | null)[]>([]);
   const near = useRef<(HTMLImageElement | null)[]>([]);
   const words = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLAnchorElement>(null);
   const line = useRef<HTMLParagraphElement>(null);
   const caption = useRef<HTMLParagraphElement>(null);
-  const names = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
+  const [axis, setAxis] = useState<Axis>("wide");
+  const again = useRef<() => void>(null);
 
   useEffect(() => {
     const header = document.getElementById("site-header");
@@ -60,6 +69,7 @@ export function Opening() {
     let held = false;
     let frame = 0;
     let before = 0;
+    let turn: Turn | null = null;
     const aim = { x: 0, y: 0 };
     const sway = { x: 0, y: 0 };
 
@@ -81,16 +91,25 @@ export function Opening() {
       };
       held = !calm.matches && canPin(layout);
       setPinned(held);
+      setAxis(axisOf(layout));
       if (held) {
+        // The eye joins the page only once the scene is held, and then this runs again.
+        if (mask.current && globe.current && whole.current) {
+          if (turn?.axis !== axisOf(layout) || turn.canvas !== whole.current) {
+            turn?.stop();
+            turn = loadTurn(axisOf(layout), whole.current, draw);
+          }
+          globe.current.style.setProperty("--mm", `${openView(layout).size}px`);
+          const { top, bottom } = edges(layout);
+          mask.current.style.maskImage = `linear-gradient(transparent ${top - 6}px, #000 ${top + 30}px${bottom === null ? "" : `, #000 ${bottom - 30}px, transparent ${bottom}px`})`;
+        }
         header!.style.position = "fixed";
         const wide = isWide(layout);
         const close = closeUp(layout);
-        const open = openView(layout);
-        const reach = close.scale * radius;
+        const reach = close.size * IRIS;
         Object.assign(line.current!.style, wide ? { top: `${close.y}px`, left: "", width: `${close.x - reach - 96}px`, translate: "0 -50%" } : { top: `${close.y + reach + 14}px`, left: "0", width: "100%", translate: "" });
-        names.current!.style.setProperty("--radius", `${open.scale * radius}px`);
-        Object.assign(names.current!.style, { left: `${open.x}px`, top: `${open.y}px` });
-        caption.current!.style.top = wide ? "" : `${layout.button - 60}px`;
+        // The row climbs to the right, so on wide screens there is room next to the button.
+        Object.assign(caption.current!.style, wide ? { right: `${outer.right - place.left + 32}px`, bottom: `${outer.bottom - place.bottom}px` } : { right: "", bottom: `${layout.height - layout.button + 12}px` });
       } else letGo();
       draw();
     }
@@ -110,45 +129,59 @@ export function Opening() {
 
       const top = -root.current.getBoundingClientRect().top;
       const end = LENGTH * layout.height;
-      const pose = poseAt(held ? Math.min(LENGTH, Math.max(0, top / layout.height)) : 0, layout);
+      const t = held ? Math.min(LENGTH, Math.max(0, top / layout.height)) : 0;
+      const pose = poseAt(t, layout);
       if (held) header!.style.translate = `0 ${Math.min(0, end - top)}px`;
       const { x, y, radius } = layout.eye;
-      const closer = pose.scale - 1;
-      const shift = (amount: number) => `${(-sway.x * amount).toFixed(2)}px, ${(-sway.y * amount).toFixed(2)}px`;
+      const scale = (pose.size * IRIS) / radius;
+      const closer = scale - 1;
+      const drift = (amount: number) => `${(-sway.x * amount).toFixed(2)}px, ${(-sway.y * amount).toFixed(2)}px`;
 
-      wall.current!.style.transform = `translate(${shift(SWAY.wall)}) scale(${(1 + 0.12 * Math.max(0, closer)).toFixed(4)})`;
-      name.current!.style.transform = `translate(${shift(SWAY.name)}) scale(${(1 + 0.05 * Math.max(0, closer)).toFixed(4)})`;
+      wall.current!.style.transform = `translate(${drift(SWAY.wall)}) scale(${(1 + 0.12 * Math.max(0, closer)).toFixed(4)})`;
+      name.current!.style.transform = `translate(${drift(SWAY.name)}) scale(${(1 + 0.05 * Math.max(0, closer)).toFixed(4)})`;
       show(name.current, pose.name);
 
-      const moved = `translate(${(pose.x - x - sway.x * SWAY.eye).toFixed(2)}px, ${(pose.y - y - sway.y * SWAY.eye).toFixed(2)}px)`;
-      eye.current!.style.transform = `${moved} scale(${(pose.scale / SPARE).toFixed(5)})`;
-      const at = arrange(pose);
-      turn.current!.style.transform = at.turn;
-      iris.current!.style.transform = at.iris;
-      float.current!.style.transform = at.float;
-      scan.current!.style.transform = at.scan;
-      retina.current!.style.visibility = at.hidden ? "hidden" : "visible";
-      const flat = Math.cos((pose.tilt * Math.PI) / 180);
-      shadow.current!.style.transform = `${moved} translate(${(0.26 * radius * pose.scale).toFixed(1)}px, ${(0.3 * radius * pose.scale * (0.6 + 0.4 * flat)).toFixed(1)}px) scale(${pose.scale.toFixed(4)}, ${(pose.scale * (0.35 + 0.65 * flat)).toFixed(4)})`;
+      const [atX, atY] = [pose.x - sway.x * SWAY.eye, pose.y - sway.y * SWAY.eye];
+      eye.current!.style.transform = `translate(${(atX - x).toFixed(2)}px, ${(atY - y).toFixed(2)}px) scale(${(scale / SPARE).toFixed(5)})`;
+      // Until the first picture of the whole eye is there, the iris has to stay.
+      const ready = turn?.show(pose.turn) ?? false;
+      eye.current!.style.opacity = (ready ? Math.max(FAINT, pose.iris) : 1).toFixed(3);
+      const round = scale * (1 + 0.8 * pose.globe);
+      shadow.current!.style.transform = `translate(${(atX - x + 0.26 * radius * round).toFixed(1)}px, ${(atY - y + 0.3 * radius * round).toFixed(1)}px) scale(${round.toFixed(4)})`;
+      show(shadow.current, 1 - pose.apart);
+
+      if (held && globe.current) {
+        globe.current.style.transform = `translate(${atX.toFixed(2)}px, ${atY.toFixed(2)}px) scale(${(pose.size / openView(layout).size).toFixed(5)})`;
+        show(whole.current, pose.globe * (pose.parts < 1 ? 1 : 0));
+        layers.current!.style.opacity = Math.max(FAINT, pose.parts).toFixed(3);
+        const now = axisOf(layout);
+        PARTS.forEach((part, i) => {
+          const element = parts.current[part];
+          if (!element) return;
+          element.style.transform = shift(now, part, pose.apart);
+          element.style.visibility = isAwake(t, i) ? "visible" : "hidden";
+          if (part === "stopper") element.style.opacity = Math.max(0, 1 - 4 * pose.apart).toFixed(3);
+          // Lying on the eye, the cornea is as clear as glass. It only shows itself as it leaves.
+          if (part === "cornea") element.style.opacity = Math.min(1, 0.25 + 3 * pose.apart).toFixed(3);
+        });
+        NAMES.forEach((_, i) => {
+          const seen = nameAt(t, i);
+          show(names.current[i], seen);
+          names.current[i]?.style.setProperty("--drawn", seen.toFixed(3));
+        });
+      }
 
       NEAR.forEach(({ depth, side }, i) => {
         const element = near.current[i];
         if (!element) return;
         const out = side * pose.past * (0.35 + 0.4 * depth) * Math.max(layout!.width, layout!.height * 0.8);
         element.style.transform = `translate(${(out - sway.x * SWAY.near * depth).toFixed(2)}px, ${(-sway.y * SWAY.near * depth).toFixed(2)}px) scale(${(1 + 0.8 * depth * pose.past).toFixed(4)})`;
-        element.style.visibility = pose.past < 1 ? "visible" : "hidden";
+        element.style.opacity = pose.past < 1 ? "" : `${FAINT}`;
       });
 
       show(words.current, pose.words);
       show(line.current, pose.line);
       show(caption.current, pose.caption);
-      NAMES.forEach(({ part }, i) => {
-        const element = names.current?.children[i] as HTMLElement | undefined;
-        if (!element) return;
-        show(element, pose.labels[part]);
-        element.style.setProperty("--drawn", pose.labels[part].toFixed(3));
-      });
-
       if (Math.hypot(aim.x - sway.x, aim.y - sway.y) > 0.002) draw();
     }
     function draw() {
@@ -166,6 +199,7 @@ export function Opening() {
       draw();
     }
 
+    again.current = measure;
     const resized = new ResizeObserver(measure);
     [box, slot.current!, button.current!, header].forEach((element) => resized.observe(element));
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -174,12 +208,14 @@ export function Opening() {
     return () => {
       resized.disconnect();
       cancelAnimationFrame(frame);
+      turn?.stop();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointermove", onMouse);
       calm.removeEventListener("change", measure);
       letGo();
     };
   }, []);
+  useEffect(() => again.current?.(), [pinned, axis]);
 
   return (
     <section ref={root} aria-label="RetinaScope AI" className="low-key relative" style={pinned ? { height: `calc(${LENGTH + 1} * 100svh)` } : undefined}>
@@ -209,7 +245,17 @@ export function Opening() {
                 style={{ transform: "translate(calc(var(--radius) * 0.26), calc(var(--radius) * 0.3))" }}
               />
               <div ref={eye} className="absolute origin-top-left will-change-transform" style={{ transform: `scale(${1 / SPARE})` }}>
-                <Stack first parts={SHUT} refs={{ turn, retina, float, scan, iris }} sizes="(max-aspect-ratio: 1/1) 100vw, 75vh" />
+                <img
+                  src="/opening/iris-1200.webp"
+                  srcSet="/opening/iris-1200.webp 1200w, /opening/iris-2048.webp 2048w"
+                  sizes="(max-aspect-ratio: 1/1) 100vw, 75vh"
+                  alt=""
+                  width={2048}
+                  height={2048}
+                  fetchPriority="high"
+                  className="absolute max-w-none"
+                  style={{ width: `calc(var(--radius) * ${2 * SPARE})`, height: `calc(var(--radius) * ${2 * SPARE})`, left: `calc(var(--radius) * ${-SPARE})`, top: `calc(var(--radius) * ${-SPARE})` }}
+                />
               </div>
             </div>
             {NEAR.map(({ src, width, height, place }, i) => (
@@ -235,7 +281,7 @@ export function Opening() {
                 sure.
               </p>
             </div>
-            <Link ref={button} href="/studio" className="button shrink-0 bg-amber text-limbus hover:bg-white">
+            <Link ref={button} href="/studio" className="button z-10 shrink-0 bg-amber text-limbus hover:bg-white">
               Read a scan
             </Link>
           </div>
@@ -244,35 +290,59 @@ export function Opening() {
         <p ref={line} hidden={!pinned} className="pointer-events-none invisible absolute px-4 text-4xl leading-[1.05] font-bold tracking-tight text-balance opacity-0 sm:left-10 sm:px-0 lg:left-14 lg:text-[length:clamp(3rem,4.2vw,6.5rem)] upright:text-center upright:text-[length:min(8.4vw,3.25rem)] upright:whitespace-nowrap">
           {LINE}
         </p>
-        <div ref={names} hidden={!pinned} className="pointer-events-none absolute text-base [--lead:4.5rem] sm:text-lg upright:[--lead:0.5rem]">
-          {NAMES.map(({ part, name, at }) => (
-            <Name key={part} name={name} at={at} />
-          ))}
-        </div>
-        <p ref={caption} hidden={!pinned} className="pointer-events-none invisible absolute left-4 max-w-[34ch] text-[0.95rem] leading-snug opacity-0 sm:left-10 sm:text-lg lg:left-14 bottom-8 upright:bottom-auto upright:right-4 upright:max-w-none">
+        {pinned && (
+          <div ref={mask} className="pointer-events-none absolute inset-0">
+            <div ref={globe} className="absolute top-0 left-0 origin-top-left will-change-transform">
+              <canvas ref={whole} className="invisible absolute max-w-none" />
+              <div ref={layers} className="opacity-0">
+                <Layers
+                  axis={axis}
+                  apart={0}
+                  onPart={(part) => (element) => {
+                    parts.current[part] = element;
+                  }}
+                />
+              </div>
+              <Names
+                axis={axis}
+                onName={(i) => (element) => {
+                  names.current[i] = element;
+                }}
+              />
+            </div>
+          </div>
+        )}
+        <p ref={caption} hidden={!pinned} className="pointer-events-none invisible absolute max-w-[34ch] text-right text-[0.95rem] leading-snug opacity-0 sm:text-lg upright:inset-x-4 upright:max-w-none upright:text-left upright:sm:inset-x-10">
           {ORIGIN}
         </p>
-        <div aria-hidden="true" className="lights-up pointer-events-none absolute inset-0 bg-pupil" />
+        <div aria-hidden="true" className="lights-up pointer-events-none absolute inset-0 z-20 bg-pupil" />
       </div>
 
       {!pinned && (
         <div className="grid gap-14 px-6 py-20 sm:px-10 lg:px-14">
           <p className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">{LINE}</p>
-          <figure className="mx-auto w-full max-w-2xl [--lead:0.5rem] [--radius:min(8.5rem,27vw)] sm:[--lead:4rem]">
-            <div className="relative" style={{ height: "calc(var(--radius) * 2.5)" }}>
-              <div className="absolute left-[calc(var(--radius)*1.1)] sm:left-[42%]" style={{ top: "calc(var(--radius) * 1.98)" }}>
-                <div className="absolute origin-top-left" style={{ transform: `scale(${1 / SPARE})` }}>
-                  <Stack parts={OPENED} sizes="18rem" />
-                </div>
-                {NAMES.map(({ part, name, at }) => (
-                  <Name key={part} name={name} at={at} />
-                ))}
-              </div>
-            </div>
-            <figcaption className="mt-8 max-w-[52ch]">{ORIGIN}</figcaption>
+          <figure className="@container relative">
+            <Still axis={axis} />
+            <figcaption className="mt-8 max-w-[60ch]">{ORIGIN}</figcaption>
           </figure>
         </div>
       )}
     </section>
+  );
+}
+
+/** The opened eye as one still picture, for low windows and for people who don't want motion. */
+function Still({ axis }: { axis: Axis }) {
+  const { left, right, top, bottom } = row(axis);
+  // Room for the names: above, below and to the right of a lying eye, only to the right of a standing one.
+  const size = axis === "wide" ? { "--mm": `calc((100cqw - 6rem) / ${(right - left).toFixed(2)})` } : { "--mm": `calc((100cqw - 8.5rem) / ${(right - left).toFixed(2)})` };
+  const [above, below] = axis === "wide" ? ["4.5rem", "4.5rem"] : ["0rem", "4rem"];
+  return (
+    <div style={{ ...size, height: `calc(${mm(bottom - top)} + ${above} + ${below})` } as CSSProperties}>
+      <div className="absolute" style={{ marginLeft: mm(-left), marginTop: `calc(${mm(-top)} + ${above})` }}>
+        <Layers axis={axis} apart={1} lazy />
+        <Names axis={axis} />
+      </div>
+    </div>
   );
 }
